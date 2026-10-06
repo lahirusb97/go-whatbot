@@ -1,0 +1,80 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"whatsapp-api/internal/config"
+	apphttp "whatsapp-api/internal/http"
+	"whatsapp-api/internal/hub"
+	"whatsapp-api/internal/store"
+	"whatsapp-api/internal/wa"
+)
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	config.LoadDotEnv(".env", "../.env")
+	cfg := config.Load()
+
+	if cfg.JWTSecret == "change-me" {
+		log.Warn("JWT_SECRET is the default value; set a real one")
+	}
+	if cfg.WAAppSecret == "" {
+		log.Warn("WA_APP_SECRET is empty: every webhook POST will be rejected")
+	}
+
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		log.Error("open store", "err", err)
+		os.Exit(1)
+	}
+	defer st.Close()
+
+	if cfg.AdminEmail != "" && cfg.AdminPassword != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(cfg.AdminPassword), bcrypt.DefaultCost)
+		if err == nil {
+			err = st.UpsertUser(cfg.AdminEmail, string(hash), "admin")
+		}
+		if err != nil {
+			log.Error("seed admin", "err", err)
+			os.Exit(1)
+		}
+	} else {
+		log.Warn("ADMIN_EMAIL / ADMIN_PASSWORD not set: no one can sign in unless a user already exists")
+	}
+
+	deps := apphttp.Deps{
+		Cfg: cfg, Log: log, Store: st, Hub: hub.New(),
+		WA: &wa.Client{Version: cfg.WAAPIVersion, PhoneNumberID: cfg.WAPhoneNumberID, Token: cfg.WAAccessToken},
+	}
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           apphttp.NewRouter(deps),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		log.Info("listening", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("server", "err", err)
+			os.Exit(1)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
+}

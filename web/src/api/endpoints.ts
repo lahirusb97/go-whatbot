@@ -1,0 +1,25 @@
+// Single source of truth for every backend path.
+const API = '/api/v1'
+
+export const endpoints = {
+  ping: `${API}/ping`,
+  auth: {
+    login: `${API}/auth/login`,
+    logout: `${API}/auth/logout`,
+    me: `${API}/auth/me`,
+  },
+  conversations: {
+    list: `${API}/conversations`,
+    thread: (id: string | number) => `${API}/conversations/${id}`,
+    read: (id: string | number) => `${API}/conversations/${id}/read`,
+  },
+  messages: `${API}/messages`,
+  templates: `${API}/templates`,
+  events: `${API}/events`,
+  suggestions: {
+    list: `${API}/suggestions`,
+    send: (id: string | number) => `${API}/suggestions/${id}/send`,
+    dismiss: (id: string | number) => `${API}/suggestions/${id}/dismiss`,
+  },
+  knowledge: `${API}/knowledge`,
+}
