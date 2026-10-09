@@ -35,7 +35,11 @@ func main() {
 		log.Warn("WA_APP_SECRET is empty: every webhook POST will be rejected")
 	}
 
-	st, err := store.Open(cfg.DBPath)
+	if cfg.DatabaseURL == "" {
+		log.Error("DATABASE_URL is not set, e.g. postgres://user:password@localhost:5432/whatsapp?sslmode=disable")
+		os.Exit(1)
+	}
+	st, err := store.Open(cfg.DatabaseURL)
 	if err != nil {
 		log.Error("open store", "err", err)
 		os.Exit(1)

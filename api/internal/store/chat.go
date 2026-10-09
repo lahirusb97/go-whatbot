@@ -76,10 +76,10 @@ func (s *Store) IngestInbound(in InboundMessage) (msg Message, inserted bool, er
 
 	var contactID int64
 	err = tx.QueryRow(
-		`INSERT INTO contacts (wa_id, name, last_inbound_at) VALUES (?1, ?2, ?3)
+		`INSERT INTO contacts (wa_id, name, last_inbound_at) VALUES ($1, $2, $3)
 		 ON CONFLICT(wa_id) DO UPDATE SET
 		   name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE contacts.name END,
-		   last_inbound_at = MAX(COALESCE(contacts.last_inbound_at, 0), excluded.last_inbound_at)
+		   last_inbound_at = GREATEST(COALESCE(contacts.last_inbound_at, 0), excluded.last_inbound_at)
 		 RETURNING id`,
 		in.WAID, in.Name, in.Timestamp,
 	).Scan(&contactID)
@@ -92,24 +92,24 @@ func (s *Store) IngestInbound(in InboundMessage) (msg Message, inserted bool, er
 		return msg, false, err
 	}
 
-	res, err := tx.Exec(
+	var id int64
+	err = tx.QueryRow(
 		`INSERT INTO messages (wamid, conversation_id, direction, type, body, status, created_at)
-		 VALUES (?, ?, 'in', ?, ?, 'received', ?)
-		 ON CONFLICT(wamid) DO NOTHING`,
+		 VALUES ($1, $2, 'in', $3, $4, 'received', $5)
+		 ON CONFLICT(wamid) DO NOTHING
+		 RETURNING id`,
 		in.WAMID, convID, in.Type, string(body), in.Timestamp,
-	)
+	).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return msg, false, tx.Commit() // duplicate delivery
+	}
 	if err != nil {
 		return msg, false, err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return msg, false, tx.Commit()
-	}
-	id, _ := res.LastInsertId()
 
 	if _, err = tx.Exec(
-		`UPDATE conversations SET last_message_at = MAX(last_message_at, ?), unread_count = unread_count + 1
-		 WHERE id = ?`, in.Timestamp, convID,
+		`UPDATE conversations SET last_message_at = GREATEST(last_message_at, $1), unread_count = unread_count + 1
+		 WHERE id = $2`, in.Timestamp, convID,
 	); err != nil {
 		return msg, false, err
 	}
@@ -125,13 +125,9 @@ func (s *Store) IngestInbound(in InboundMessage) (msg Message, inserted bool, er
 
 func conversationFor(tx *sql.Tx, contactID int64) (int64, error) {
 	var id int64
-	err := tx.QueryRow(`SELECT id FROM conversations WHERE contact_id = ?`, contactID).Scan(&id)
+	err := tx.QueryRow(`SELECT id FROM conversations WHERE contact_id = $1`, contactID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		res, err := tx.Exec(`INSERT INTO conversations (contact_id) VALUES (?)`, contactID)
-		if err != nil {
-			return 0, err
-		}
-		return res.LastInsertId()
+		err = tx.QueryRow(`INSERT INTO conversations (contact_id) VALUES ($1) RETURNING id`, contactID).Scan(&id)
 	}
 	return id, err
 }
@@ -155,16 +151,17 @@ func (s *Store) SaveOutbound(convID int64, wamid, typ string, body Body, status,
 	}
 	defer tx.Rollback()
 
-	res, err := tx.Exec(
+	var id int64
+	err = tx.QueryRow(
 		`INSERT INTO messages (wamid, conversation_id, direction, type, body, status, error, created_at)
-		 VALUES (?, ?, 'out', ?, ?, ?, ?, ?)`,
+		 VALUES ($1, $2, 'out', $3, $4, $5, $6, $7)
+		 RETURNING id`,
 		wm, convID, typ, string(b), status, errv, now,
-	)
+	).Scan(&id)
 	if err != nil {
 		return Message{}, err
 	}
-	id, _ := res.LastInsertId()
-	if _, err = tx.Exec(`UPDATE conversations SET last_message_at = MAX(last_message_at, ?) WHERE id = ?`, now, convID); err != nil {
+	if _, err = tx.Exec(`UPDATE conversations SET last_message_at = GREATEST(last_message_at, $1) WHERE id = $2`, now, convID); err != nil {
 		return Message{}, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -185,10 +182,10 @@ func (s *Store) UpdateStatus(wamid, status, errText string) (int64, error) {
 	}
 	var convID int64
 	err := s.DB.QueryRow(
-		`UPDATE messages SET status = ?1, error = COALESCE(?3, error)
-		 WHERE wamid = ?2 AND direction = 'out'
+		`UPDATE messages SET status = $1::text, error = COALESCE($3::text, error)
+		 WHERE wamid = $2 AND direction = 'out'
 		   AND (CASE status WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 4 END)
-		     < (CASE ?1 WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 4 END)
+		     < (CASE $1::text WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 4 END)
 		 RETURNING conversation_id`,
 		status, wamid, errv,
 	).Scan(&convID)
@@ -199,7 +196,7 @@ func (s *Store) UpdateStatus(wamid, status, errText string) (int64, error) {
 }
 
 func (s *Store) SaveWebhookEvent(payload []byte) error {
-	_, err := s.DB.Exec(`INSERT INTO webhook_events (payload, received_at) VALUES (?, ?)`, string(payload), time.Now().Unix())
+	_, err := s.DB.Exec(`INSERT INTO webhook_events (payload, received_at) VALUES ($1, $2)`, string(payload), time.Now().Unix())
 	return err
 }
 
@@ -211,7 +208,7 @@ func (s *Store) ListConversations(q string) ([]Conversation, error) {
 		 JOIN contacts ct ON ct.id = c.contact_id
 		 LEFT JOIN messages m ON m.id = (
 		     SELECT id FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1)
-		 WHERE (?1 = '' OR ct.name LIKE '%' || ?1 || '%' OR ct.wa_id LIKE '%' || ?1 || '%')
+		 WHERE ($1::text = '' OR ct.name ILIKE '%' || $1::text || '%' OR ct.wa_id LIKE '%' || $1::text || '%')
 		 ORDER BY c.last_message_at DESC
 		 LIMIT 200`, q,
 	)
@@ -243,7 +240,7 @@ func (s *Store) GetConversation(id int64) (Conversation, error) {
 	var c Conversation
 	err := s.DB.QueryRow(
 		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0)
-		 FROM conversations c JOIN contacts ct ON ct.id = c.contact_id WHERE c.id = ?`, id,
+		 FROM conversations c JOIN contacts ct ON ct.id = c.contact_id WHERE c.id = $1`, id,
 	).Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt)
 	c.setWindow()
 	return c, err
@@ -253,8 +250,8 @@ func (s *Store) GetConversation(id int64) (Conversation, error) {
 func (s *Store) ListMessages(convID, beforeID int64, limit int) ([]Message, error) {
 	rows, err := s.DB.Query(
 		`SELECT id, COALESCE(wamid, ''), conversation_id, direction, type, body, status, COALESCE(error, ''), created_at
-		 FROM messages WHERE conversation_id = ?1 AND (?2 = 0 OR id < ?2)
-		 ORDER BY id DESC LIMIT ?3`, convID, beforeID, limit,
+		 FROM messages WHERE conversation_id = $1 AND ($2::bigint = 0 OR id < $2::bigint)
+		 ORDER BY id DESC LIMIT $3`, convID, beforeID, limit,
 	)
 	if err != nil {
 		return nil, err
@@ -281,6 +278,6 @@ func (s *Store) ListMessages(convID, beforeID int64, limit int) ([]Message, erro
 }
 
 func (s *Store) MarkRead(convID int64) error {
-	_, err := s.DB.Exec(`UPDATE conversations SET unread_count = 0 WHERE id = ?`, convID)
+	_, err := s.DB.Exec(`UPDATE conversations SET unread_count = 0 WHERE id = $1`, convID)
 	return err
 }

@@ -103,7 +103,12 @@ func (d Deps) processValue(v wa.Value) error {
 		}
 		if inserted {
 			d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: msg.ConversationID})
-			if c.Type == "text" {
+			if lang, ok := langByButton[c.ReplyID]; ok {
+				if err := d.Store.SetLanguage(msg.ConversationID, lang); err != nil {
+					return err
+				}
+			}
+			if c.Type == "text" || c.Type == "interactive" || c.Type == "button" {
 				go d.autoReply(msg.ConversationID, msg.ID) // Meta needs a fast 200
 			}
 		}

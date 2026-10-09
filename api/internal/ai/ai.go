@@ -19,11 +19,19 @@ import (
 // maxKnowledgeBytes caps how much knowledge text goes into each request.
 const maxKnowledgeBytes = 24 << 10
 
-const systemPrompt = `You are the customer support assistant for a business, replying to customers on WhatsApp.
-- Reply in the same language the customer writes in.
-- Keep answers short and friendly, plain text only (no markdown headings or tables).
-- Use only the business information below. If the answer is not there, do not guess: say a team member will follow up soon.
-- Never invent prices, availability, links or policies.`
+// basePrompt holds rules that apply to any business; the business script lives in KnowledgeDir.
+// It stays byte-identical across calls so OpenAI's automatic prompt caching can reuse the prefix.
+const basePrompt = `You reply to customers on WhatsApp. Follow the business instructions below exactly.
+Plain text only (WhatsApp *bold* and • bullets allowed). Keep replies short.
+If something is not covered below, do not guess: say a team member will follow up.`
+
+// maxReplyTokens caps output; Sinhala needs more tokens per word than English.
+const maxReplyTokens = 350
+
+var languageRule = map[string]string{
+	"en": "Reply only in English.",
+	"si": "Reply only in natural, everyday Sinhala (සිංහල) script. Keep prices, brand and feature names as they are.",
+}
 
 type Client struct {
 	BaseURL      string // defaults to https://api.openai.com
@@ -39,21 +47,33 @@ type Turn struct {
 	Text string `json:"content"`
 }
 
+// Usage is the token count of one call, for cost monitoring.
+type Usage struct {
+	Prompt, Cached, Completion int
+}
+
 // Reply returns the assistant's next message for the given history (oldest first).
-func (c *Client) Reply(ctx context.Context, history []Turn) (string, error) {
+// lang is "en", "si" or "" (match the customer's language).
+func (c *Client) Reply(ctx context.Context, history []Turn, lang string) (string, Usage, error) {
+	var u Usage
 	if c == nil || c.APIKey == "" {
-		return "", errors.New("openai: no api key")
+		return "", u, errors.New("openai: no api key")
 	}
-	sys := systemPrompt
+	sys := basePrompt
 	if k := c.knowledge(); k != "" {
-		sys += "\n\nBusiness information:\n" + k
+		sys += "\n\n" + k
 	}
-	msgs := append([]Turn{{Role: "system", Text: sys}}, history...)
+	rule, ok := languageRule[lang]
+	if !ok {
+		rule = "Reply in the language the customer writes in (English or Sinhala)."
+	}
+	// The language rule goes last so the long shared prefix above stays cacheable.
+	msgs := append([]Turn{{Role: "system", Text: sys + "\n\n" + rule}}, history...)
 
 	buf, _ := json.Marshal(map[string]any{
 		"model":                 c.Model,
 		"messages":              msgs,
-		"max_completion_tokens": 500,
+		"max_completion_tokens": maxReplyTokens,
 	})
 	base := c.BaseURL
 	if base == "" {
@@ -61,7 +81,7 @@ func (c *Client) Reply(ctx context.Context, history []Turn) (string, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/chat/completions", bytes.NewReader(buf))
 	if err != nil {
-		return "", err
+		return "", u, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.APIKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -72,7 +92,7 @@ func (c *Client) Reply(ctx context.Context, history []Turn) (string, error) {
 	}
 	res, err := hc.Do(req)
 	if err != nil {
-		return "", err
+		return "", u, err
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -83,26 +103,34 @@ func (c *Client) Reply(ctx context.Context, history []Turn) (string, error) {
 				Content string `json:"content"`
 			} `json:"message"`
 		} `json:"choices"`
+		Usage struct {
+			PromptTokens        int `json:"prompt_tokens"`
+			CompletionTokens    int `json:"completion_tokens"`
+			PromptTokensDetails struct {
+				CachedTokens int `json:"cached_tokens"`
+			} `json:"prompt_tokens_details"`
+		} `json:"usage"`
 		Error *struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
 	_ = json.Unmarshal(body, &parsed)
+	u = Usage{parsed.Usage.PromptTokens, parsed.Usage.PromptTokensDetails.CachedTokens, parsed.Usage.CompletionTokens}
 	if res.StatusCode >= 300 || parsed.Error != nil {
 		msg := string(body)
 		if parsed.Error != nil {
 			msg = parsed.Error.Message
 		}
-		return "", fmt.Errorf("openai %d: %s", res.StatusCode, msg)
+		return "", u, fmt.Errorf("openai %d: %s", res.StatusCode, msg)
 	}
 	if len(parsed.Choices) == 0 {
-		return "", errors.New("openai: empty response")
+		return "", u, errors.New("openai: empty response")
 	}
 	out := strings.TrimSpace(parsed.Choices[0].Message.Content)
 	if out == "" {
-		return "", errors.New("openai: empty reply")
+		return "", u, errors.New("openai: empty reply")
 	}
-	return out, nil
+	return out, u, nil
 }
 
 // knowledge concatenates every .md and .txt file under KnowledgeDir, up to maxKnowledgeBytes.

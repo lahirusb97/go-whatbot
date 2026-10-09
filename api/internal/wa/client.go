@@ -30,14 +30,40 @@ func (e *APIError) Error() string {
 
 // SendText sends a free-form text message (only valid inside the 24h window).
 func (c *Client) SendText(ctx context.Context, to, text string) (string, error) {
-	payload := map[string]any{
-		"messaging_product": "whatsapp",
-		"recipient_type":    "individual",
-		"to":                to,
-		"type":              "text",
-		"text":              map[string]any{"body": text, "preview_url": false},
+	return c.send(ctx, to, map[string]any{
+		"type": "text",
+		"text": map[string]any{"body": text, "preview_url": false},
+	})
+}
+
+// Button is one quick-reply button (max 3 per message, title max 20 chars).
+type Button struct {
+	ID    string
+	Title string
+}
+
+// SendButtons sends an interactive message with quick-reply buttons (24h window only).
+func (c *Client) SendButtons(ctx context.Context, to, text string, buttons []Button) (string, error) {
+	var bs []map[string]any
+	for _, b := range buttons {
+		bs = append(bs, map[string]any{"type": "reply", "reply": map[string]string{"id": b.ID, "title": b.Title}})
 	}
-	buf, _ := json.Marshal(payload)
+	return c.send(ctx, to, map[string]any{
+		"type": "interactive",
+		"interactive": map[string]any{
+			"type":   "button",
+			"body":   map[string]string{"text": text},
+			"action": map[string]any{"buttons": bs},
+		},
+	})
+}
+
+// send posts a message payload and returns the new message id (wamid).
+func (c *Client) send(ctx context.Context, to string, msg map[string]any) (string, error) {
+	msg["messaging_product"] = "whatsapp"
+	msg["recipient_type"] = "individual"
+	msg["to"] = to
+	buf, _ := json.Marshal(msg)
 
 	base := c.BaseURL
 	if base == "" {

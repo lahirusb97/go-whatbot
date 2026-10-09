@@ -1,6 +1,9 @@
 export PATH := $(PATH):/usr/local/go/bin
 
-.PHONY: dev-api dev-web build test
+.PHONY: admin dev-api dev-web build test
+
+admin:
+	cd api && go run ./cmd/mkadmin $(EMAIL) $(PASSWORD)
 
 dev-api:
 	cd api && go run ./cmd/server

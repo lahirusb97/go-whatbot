@@ -82,6 +82,7 @@ type Message struct {
 	} `json:"button"`
 	Interactive *struct {
 		ButtonReply *struct {
+			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"button_reply"`
 		ListReply *struct {
@@ -111,6 +112,7 @@ type Content struct {
 	MediaID  string
 	Mime     string
 	Filename string
+	ReplyID  string // id of the tapped quick-reply button
 }
 
 func (m Message) Content() Content {
@@ -148,7 +150,7 @@ func (m Message) Content() Content {
 		if m.Interactive != nil {
 			switch {
 			case m.Interactive.ButtonReply != nil:
-				c.Text = m.Interactive.ButtonReply.Title
+				c.Text, c.ReplyID = m.Interactive.ButtonReply.Title, m.Interactive.ButtonReply.ID
 			case m.Interactive.ListReply != nil:
 				c.Text = m.Interactive.ListReply.Title
 			}

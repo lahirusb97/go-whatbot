@@ -4,7 +4,7 @@ import "os"
 
 type Config struct {
 	Port            string
-	DBPath          string
+	DatabaseURL     string
 	JWTSecret       string
 	WAPhoneNumberID string
 	WAAccessToken   string
@@ -22,7 +22,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		Port:            get("PORT", "8090"),
-		DBPath:          get("DB_PATH", "data/app.db"),
+		DatabaseURL:     get("DATABASE_URL", ""),
 		JWTSecret:       get("JWT_SECRET", "change-me"),
 		WAPhoneNumberID: get("WA_PHONE_NUMBER_ID", ""),
 		WAAccessToken:   get("WA_ACCESS_TOKEN", ""),

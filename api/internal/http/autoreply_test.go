@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,26 +19,27 @@ import (
 	"whatsapp-api/internal/wa"
 )
 
+// lastOpenAIBody holds the most recent request sent to the fake OpenAI server.
+var lastOpenAIBody atomic.Value
+
 func autoReplyServer(t *testing.T, mode string) (srv *httptest.Server, st *store.Store, openaiCalls, waCalls *atomic.Int32) {
 	t.Helper()
 	openaiCalls, waCalls = new(atomic.Int32), new(atomic.Int32)
 
 	oai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		openaiCalls.Add(1)
-		io.WriteString(w, `{"choices":[{"message":{"content":"Our SaaS starts at $10."}}]}`)
+		b, _ := io.ReadAll(r.Body)
+		lastOpenAIBody.Store(string(b))
+		io.WriteString(w, `{"choices":[{"message":{"content":"Our SaaS starts at $10."}}],"usage":{"prompt_tokens":900,"completion_tokens":20}}`)
 	}))
 	t.Cleanup(oai.Close)
 	waSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		waCalls.Add(1)
-		io.WriteString(w, `{"messages":[{"id":"wamid.OUT1"}]}`)
+		n := waCalls.Add(1)
+		fmt.Fprintf(w, `{"messages":[{"id":"wamid.OUT%d"}]}`, n)
 	}))
 	t.Cleanup(waSrv.Close)
 
-	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st = testStore(t)
 	d := Deps{
 		Cfg: config.Config{JWTSecret: "j", WAAppSecret: secret, WAPhoneNumberID: "111", AIMode: mode, OpenAIKey: "k"},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: st, Hub: hub.New(),
@@ -67,23 +68,57 @@ func waitFor(cond func() bool) bool {
 	return false
 }
 
-func TestAutoReplyInsideWindow(t *testing.T) {
+func buttonReply(ts int64, id, title string) []byte {
+	return []byte(fmt.Sprintf(`{"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{
+ "metadata":{"phone_number_id":"111"},
+ "contacts":[{"wa_id":"94771234567","profile":{"name":"Nimal"}}],
+ "messages":[{"from":"94771234567","id":"wamid.IN2","timestamp":"%d","type":"interactive",
+   "interactive":{"type":"button_reply","button_reply":{"id":"%s","title":"%s"}}}]}}]}]}`, ts, id, title))
+}
+
+func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 	srv, st, oaiCalls, waCalls := autoReplyServer(t, "auto")
+
+	// First message: language buttons only, no OpenAI call.
 	body := freshInbound(time.Now().Unix())
 	if c := post(t, srv.URL+"/webhook", body, sign(body)); c != 200 {
 		t.Fatalf("webhook: %d", c)
 	}
 	if !waitFor(func() bool { return waCalls.Load() == 1 }) {
-		t.Fatalf("expected one WhatsApp send, openai=%d wa=%d", oaiCalls.Load(), waCalls.Load())
+		t.Fatalf("expected language buttons, wa=%d", waCalls.Load())
+	}
+	if oaiCalls.Load() != 0 {
+		t.Fatalf("language question must not call OpenAI")
 	}
 	msgs, _ := st.ListMessages(1, 0, 10)
-	if len(msgs) != 2 || msgs[1].Direction != "out" {
-		t.Fatalf("want inbound + stored reply, got %+v", msgs)
+	if len(msgs) != 2 || msgs[1].Type != "interactive" {
+		t.Fatalf("want inbound + language question, got %+v", msgs)
 	}
+
+	// Customer taps Sinhala: language stored and the original question answered.
+	body = buttonReply(time.Now().Unix(), "lang_si", "සිංහල")
+	if c := post(t, srv.URL+"/webhook", body, sign(body)); c != 200 {
+		t.Fatalf("webhook: %d", c)
+	}
+	if !waitFor(func() bool { return waCalls.Load() == 2 }) {
+		t.Fatalf("expected AI reply, openai=%d wa=%d", oaiCalls.Load(), waCalls.Load())
+	}
+	if lang, _, _ := st.Language(1); lang != "si" {
+		t.Fatalf("language = %q, want si", lang)
+	}
+	req, _ := lastOpenAIBody.Load().(string)
+	if !strings.Contains(req, "Reply only in natural, everyday Sinhala") || !strings.Contains(req, "price?") {
+		t.Fatalf("OpenAI request missing Sinhala rule or question: %s", req)
+	}
+	if strings.Contains(req, "Please choose your language") {
+		t.Fatalf("language question should not be sent to OpenAI")
+	}
+
+	msgs, _ = st.ListMessages(1, 0, 10)
 	var b struct{ Text string }
-	json.Unmarshal(msgs[1].Body, &b)
-	if b.Text != "Our SaaS starts at $10." {
-		t.Fatalf("reply text: %q", b.Text)
+	json.Unmarshal(msgs[len(msgs)-1].Body, &b)
+	if msgs[len(msgs)-1].Direction != "out" || b.Text != "Our SaaS starts at $10." {
+		t.Fatalf("last message should be the AI reply, got %+v", msgs[len(msgs)-1])
 	}
 }
 
