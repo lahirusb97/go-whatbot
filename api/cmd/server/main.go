@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"whatsapp-api/internal/ai"
 	"whatsapp-api/internal/config"
 	apphttp "whatsapp-api/internal/http"
 	"whatsapp-api/internal/hub"
@@ -26,6 +27,9 @@ func main() {
 
 	if cfg.JWTSecret == "change-me" {
 		log.Warn("JWT_SECRET is the default value; set a real one")
+	}
+	if cfg.AIMode == "auto" && cfg.OpenAIKey == "" {
+		log.Warn("AI_MODE=auto but OPENAI_API_KEY is empty: auto-reply is off")
 	}
 	if cfg.WAAppSecret == "" {
 		log.Warn("WA_APP_SECRET is empty: every webhook POST will be rejected")
@@ -53,6 +57,7 @@ func main() {
 
 	deps := apphttp.Deps{
 		Cfg: cfg, Log: log, Store: st, Hub: hub.New(),
+		AI: &ai.Client{APIKey: cfg.OpenAIKey, Model: cfg.OpenAIModel, KnowledgeDir: cfg.KnowledgeDir},
 		WA: &wa.Client{Version: cfg.WAAPIVersion, PhoneNumberID: cfg.WAPhoneNumberID, Token: cfg.WAAccessToken},
 	}
 

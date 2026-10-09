@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -48,25 +49,33 @@ func (d Deps) sendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body := store.Body{Text: in.Text}
-	wamid, sendErr := d.WA.SendText(r.Context(), conv.WAID, in.Text)
+	msg, err := d.deliverText(r.Context(), conv, in.Text)
+	if err != nil && msg.ID == 0 {
+		d.serverError(w, err)
+		return
+	}
+	if err != nil {
+		// The failed message is stored so it shows in the thread; tell the client why.
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": msg.Error, "message": msg})
+		return
+	}
+	writeJSON(w, http.StatusCreated, msg)
+}
+
+// deliverText sends text to the customer, stores it (failed sends too) and notifies the UI.
+// When the send fails but the row was stored, it returns the stored message and the send error.
+func (d Deps) deliverText(ctx context.Context, conv store.Conversation, text string) (store.Message, error) {
+	wamid, sendErr := d.WA.SendText(ctx, conv.WAID, text)
 	status, errText := "sent", ""
 	if sendErr != nil {
 		status, errText = "failed", sendErr.Error()
 		d.Log.Error("send message", "conversation", conv.ID, "err", sendErr)
 	}
 
-	msg, err := d.Store.SaveOutbound(conv.ID, wamid, "text", body, status, errText)
+	msg, err := d.Store.SaveOutbound(conv.ID, wamid, "text", store.Body{Text: text}, status, errText)
 	if err != nil {
-		d.serverError(w, err)
-		return
+		return store.Message{}, err
 	}
 	d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: conv.ID})
-
-	if sendErr != nil {
-		// The failed message is stored so it shows in the thread; tell the client why.
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": errText, "message": msg})
-		return
-	}
-	writeJSON(w, http.StatusCreated, msg)
+	return msg, sendErr
 }

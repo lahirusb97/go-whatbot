@@ -24,10 +24,12 @@ func mountWebhook(d Deps) func(chi.Router) {
 // webhookVerify answers Meta's one-time subscription handshake.
 func (d Deps) webhookVerify(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	d.Log.Info("webhook: verify request", "mode", q.Get("hub.mode"), "remote", r.RemoteAddr)
 	token := q.Get("hub.verify_token")
 	ok := d.Cfg.WAVerifyToken != "" &&
 		subtle.ConstantTimeCompare([]byte(token), []byte(d.Cfg.WAVerifyToken)) == 1
 	if q.Get("hub.mode") != "subscribe" || !ok {
+		d.Log.Warn("webhook: verify rejected", "mode", q.Get("hub.mode"), "tokenMatches", ok)
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -42,6 +44,7 @@ func (d Deps) webhookReceive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	d.Log.Info("webhook: received", "bytes", len(body), "hasSignature", r.Header.Get("X-Hub-Signature-256") != "")
 	if !wa.VerifySignature(d.Cfg.WAAppSecret, body, r.Header.Get("X-Hub-Signature-256")) {
 		d.Log.Warn("webhook: bad signature")
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
@@ -100,6 +103,9 @@ func (d Deps) processValue(v wa.Value) error {
 		}
 		if inserted {
 			d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: msg.ConversationID})
+			if c.Type == "text" {
+				go d.autoReply(msg.ConversationID, msg.ID) // Meta needs a fast 200
+			}
 		}
 	}
 

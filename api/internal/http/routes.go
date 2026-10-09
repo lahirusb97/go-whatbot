@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"whatsapp-api/internal/ai"
 	"whatsapp-api/internal/config"
 	"whatsapp-api/internal/hub"
 	"whatsapp-api/internal/store"
@@ -21,6 +22,7 @@ type Deps struct {
 	Store *store.Store
 	Hub   *hub.Hub
 	WA    *wa.Client
+	AI    *ai.Client
 }
 
 // NewRouter is the ONE place that registers every route.
