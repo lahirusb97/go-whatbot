@@ -28,15 +28,18 @@ If something is not covered below, do not guess: say a team member will follow u
 // maxReplyTokens caps output; Sinhala needs more tokens per word than English.
 const maxReplyTokens = 350
 
+// languageRule states the customer's chosen language. A bare greeting like "Hi" must not override it;
+// only a full sentence in the other language switches the reply language.
 var languageRule = map[string]string{
-	"en": "Reply only in English.",
-	"si": "Reply only in natural, everyday Sinhala (සිංහල) script. Keep prices, brand and feature names as they are.",
+	"en": "Reply in English (the customer's chosen language). Switch to Sinhala only if the customer writes a full sentence in Sinhala.",
+	"si": "Reply in Sinhala script (the customer's chosen language; follow the Sinhala style guide), even if their message is just \"Hi\". Switch to English only if the customer writes a full English sentence.",
 }
 
 type Client struct {
 	BaseURL      string // defaults to https://api.openai.com
 	APIKey       string
 	Model        string
+	ModelSI      string // optional: a stronger model for Sinhala chats; defaults to Model
 	KnowledgeDir string
 	HTTP         *http.Client
 }
@@ -54,13 +57,23 @@ type Usage struct {
 
 // Reply returns the assistant's next message for the given history (oldest first).
 // lang is "en", "si" or "" (match the customer's language).
+// A failing ModelSI (outage, empty reply) falls back to Model so the customer still gets an answer.
 func (c *Client) Reply(ctx context.Context, history []Turn, lang string) (string, Usage, error) {
-	var u Usage
 	if c == nil || c.APIKey == "" {
-		return "", u, errors.New("openai: no api key")
+		return "", Usage{}, errors.New("openai: no api key")
 	}
+	model := c.modelFor(lang)
+	out, u, err := c.reply(ctx, history, lang, model)
+	if err != nil && model != c.Model {
+		out, u, err = c.reply(ctx, history, lang, c.Model)
+	}
+	return out, u, err
+}
+
+func (c *Client) reply(ctx context.Context, history []Turn, lang, model string) (string, Usage, error) {
+	var u Usage
 	sys := basePrompt
-	if k := c.knowledge(); k != "" {
+	if k := c.knowledge(lang); k != "" {
 		sys += "\n\n" + k
 	}
 	rule, ok := languageRule[lang]
@@ -71,7 +84,7 @@ func (c *Client) Reply(ctx context.Context, history []Turn, lang string) (string
 	msgs := append([]Turn{{Role: "system", Text: sys + "\n\n" + rule}}, history...)
 
 	buf, _ := json.Marshal(map[string]any{
-		"model":                 c.Model,
+		"model":                 model,
 		"messages":              msgs,
 		"max_completion_tokens": maxReplyTokens,
 	})
@@ -133,8 +146,16 @@ func (c *Client) Reply(ctx context.Context, history []Turn, lang string) (string
 	return out, u, nil
 }
 
+func (c *Client) modelFor(lang string) string {
+	if lang == "si" && c.ModelSI != "" {
+		return c.ModelSI
+	}
+	return c.Model
+}
+
 // knowledge concatenates every .md and .txt file under KnowledgeDir, up to maxKnowledgeBytes.
-func (c *Client) knowledge() string {
+// Files named like "*.si.md" are only included for Sinhala chats, so English chats don't pay for them.
+func (c *Client) knowledge(lang string) string {
 	if c.KnowledgeDir == "" {
 		return ""
 	}
@@ -142,6 +163,9 @@ func (c *Client) knowledge() string {
 	_ = filepath.WalkDir(c.KnowledgeDir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			if ext := strings.ToLower(filepath.Ext(p)); ext == ".md" || ext == ".txt" {
+				if strings.Contains(strings.ToLower(filepath.Base(p)), ".si.") && lang != "si" {
+					return nil
+				}
 				files = append(files, p)
 			}
 		}

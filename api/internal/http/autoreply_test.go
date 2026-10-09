@@ -107,7 +107,7 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 		t.Fatalf("language = %q, want si", lang)
 	}
 	req, _ := lastOpenAIBody.Load().(string)
-	if !strings.Contains(req, "Reply only in natural, everyday Sinhala") || !strings.Contains(req, "price?") {
+	if !strings.Contains(req, "Reply in Sinhala script") || !strings.Contains(req, "price?") {
 		t.Fatalf("OpenAI request missing Sinhala rule or question: %s", req)
 	}
 	if strings.Contains(req, "Please choose your language") {
@@ -119,6 +119,53 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 	json.Unmarshal(msgs[len(msgs)-1].Body, &b)
 	if msgs[len(msgs)-1].Direction != "out" || b.Text != "Our SaaS starts at $10." {
 		t.Fatalf("last message should be the AI reply, got %+v", msgs[len(msgs)-1])
+	}
+}
+
+func TestLanguageFromText(t *testing.T) {
+	for in, want := range map[string]string{
+		"English": "en", " english ": "en", "English please": "en", "ඉංග්‍රීසි": "en",
+		"සිංහල": "si", "Sinhala": "si", "sinhala pls": "si",
+		"Hi": "", "": "", "I want English documentation for my center": "",
+	} {
+		if got := languageFromText(in); got != want {
+			t.Errorf("languageFromText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTypedLanguageSwitchesReplyLanguage(t *testing.T) {
+	srv, st, oaiCalls, waCalls := autoReplyServer(t, "auto")
+	send := func(body []byte) {
+		t.Helper()
+		if c := post(t, srv.URL+"/webhook", body, sign(body)); c != 200 {
+			t.Fatalf("webhook: %d", c)
+		}
+	}
+	now := time.Now().Unix()
+	send(freshInbound(now))
+	waitFor(func() bool { return waCalls.Load() == 1 })
+	send(buttonReply(now, "lang_si", "සිංහල"))
+	waitFor(func() bool { return waCalls.Load() == 2 })
+	if lang, _, _ := st.Language(1); lang != "si" {
+		t.Fatalf("language = %q, want si", lang)
+	}
+
+	// The customer now types "English": language switches and the bot answers in English mode.
+	typed := []byte(fmt.Sprintf(`{"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{
+ "metadata":{"phone_number_id":"111"},
+ "contacts":[{"wa_id":"94771234567","profile":{"name":"Nimal"}}],
+ "messages":[{"from":"94771234567","id":"wamid.IN3","timestamp":"%d","type":"text","text":{"body":"English"}}]}}]}]}`, now))
+	send(typed)
+	if !waitFor(func() bool { return waCalls.Load() == 3 }) {
+		t.Fatalf("expected a third send, openai=%d", oaiCalls.Load())
+	}
+	if lang, _, _ := st.Language(1); lang != "en" {
+		t.Fatalf("language after typing English = %q, want en", lang)
+	}
+	req, _ := lastOpenAIBody.Load().(string)
+	if !strings.Contains(req, "Reply in English") {
+		t.Fatalf("OpenAI request should carry the English rule: %s", req)
 	}
 }
 

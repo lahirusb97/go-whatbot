@@ -14,6 +14,7 @@ type Config struct {
 	KnowledgeDir    string
 	OpenAIKey       string
 	OpenAIModel     string
+	OpenAIModelSI   string
 	AIMode          string
 	AdminEmail      string
 	AdminPassword   string
@@ -32,6 +33,7 @@ func Load() Config {
 		KnowledgeDir:    get("KNOWLEDGE_DIR", "knowledge"),
 		OpenAIKey:       get("OPENAI_API_KEY", ""),
 		OpenAIModel:     get("OPENAI_MODEL", "gpt-4o-mini"),
+		OpenAIModelSI:   get("OPENAI_MODEL_SI", ""),
 		AIMode:          get("AI_MODE", "suggest"),
 		AdminEmail:      get("ADMIN_EMAIL", ""),
 		AdminPassword:   get("ADMIN_PASSWORD", ""),

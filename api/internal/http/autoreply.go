@@ -29,6 +29,26 @@ var langByButton = map[string]string{langButtonEN: "en", langButtonSI: "si"}
 
 const langQuestion = "Welcome to Eyevixa 👋\nPlease choose your language.\nකරුණාකර ඔබේ භාෂාව තෝරන්න."
 
+// languageFromText recognises a short typed language choice such as "English" or "සිංහල".
+// Anything longer than three words is treated as a normal message, not a language choice.
+func languageFromText(text string) string {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if t == "" || len(strings.Fields(t)) > 3 {
+		return ""
+	}
+	for _, w := range []string{"english", "ඉංග්‍රීසි", "ඉංග්රීසි"} {
+		if strings.Contains(t, w) {
+			return "en"
+		}
+	}
+	for _, w := range []string{"sinhala", "සිංහල"} {
+		if strings.Contains(t, w) {
+			return "si"
+		}
+	}
+	return ""
+}
+
 // autoReplyLocks serialises replies per conversation so a burst of messages gets one answer.
 var autoReplyLocks sync.Map // conversation id -> *sync.Mutex
 

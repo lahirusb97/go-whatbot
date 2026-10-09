@@ -61,7 +61,7 @@ func main() {
 
 	deps := apphttp.Deps{
 		Cfg: cfg, Log: log, Store: st, Hub: hub.New(),
-		AI: &ai.Client{APIKey: cfg.OpenAIKey, Model: cfg.OpenAIModel, KnowledgeDir: cfg.KnowledgeDir},
+		AI: &ai.Client{APIKey: cfg.OpenAIKey, Model: cfg.OpenAIModel, ModelSI: cfg.OpenAIModelSI, KnowledgeDir: cfg.KnowledgeDir},
 		WA: &wa.Client{Version: cfg.WAAPIVersion, PhoneNumberID: cfg.WAPhoneNumberID, Token: cfg.WAAccessToken},
 	}
 

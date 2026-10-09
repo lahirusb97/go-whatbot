@@ -103,7 +103,12 @@ func (d Deps) processValue(v wa.Value) error {
 		}
 		if inserted {
 			d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: msg.ConversationID})
-			if lang, ok := langByButton[c.ReplyID]; ok {
+			lang, ok := langByButton[c.ReplyID]
+			if !ok && c.Type == "text" {
+				lang = languageFromText(c.Text)
+				ok = lang != ""
+			}
+			if ok {
 				if err := d.Store.SetLanguage(msg.ConversationID, lang); err != nil {
 					return err
 				}
