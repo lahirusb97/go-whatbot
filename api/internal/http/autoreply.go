@@ -49,6 +49,29 @@ func languageFromText(text string) string {
 	return ""
 }
 
+// typingDelay is how long "typing…" shows before a reply: about 1s plus 40ms per character,
+// capped at 6s (WhatsApp hides the indicator after 25s). Tests set it to zero.
+var typingDelay = func(reply string) time.Duration {
+	d := time.Second + time.Duration(len([]rune(reply)))*40*time.Millisecond
+	return min(d, 6*time.Second)
+}
+
+// wantsLanguageMenu recognises a short request to change language or start over, such as
+// "change language" or "start again", which re-sends the language buttons.
+func wantsLanguageMenu(text string) bool {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if t == "" || len(strings.Fields(t)) > 5 || languageFromText(t) != "" {
+		return false
+	}
+	for _, w := range []string{"language", "langauge", "lang", "භාෂාව", "basha", "bhasha",
+		"restart", "start over", "start again", "beginning", "begining", "menu"} {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // autoReplyLocks serialises replies per conversation so a burst of messages gets one answer.
 var autoReplyLocks sync.Map // conversation id -> *sync.Mutex
 
@@ -83,6 +106,27 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 	if len(msgs) > 0 && msgs[len(msgs)-1].ID != trigger {
 		return
 	}
+	if len(msgs) == 0 {
+		return
+	}
+	last := msgs[len(msgs)-1]
+	// Meta re-delivers messages it could not hand over earlier (e.g. while the webhook was failing).
+	// If we already replied after this message was written, answering it now would be out of place.
+	for _, m := range msgs[:len(msgs)-1] {
+		if m.Direction == "out" && m.CreatedAt > last.CreatedAt {
+			return
+		}
+	}
+	start := time.Now()
+	if last.WAMID != "" {
+		if err := d.WA.MarkReadTyping(ctx, last.WAMID); err != nil {
+			d.Log.Warn("auto-reply: typing indicator", "conversation", convID, "err", err)
+		}
+	}
+	if last.Type == "text" && wantsLanguageMenu(bodyText(last)) {
+		d.askLanguage(ctx, conv)
+		return
+	}
 
 	lang, askedAt, err := d.Store.Language(convID)
 	if err != nil {
@@ -105,6 +149,13 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 	}
 	if len(reply) > 4096 {
 		reply = reply[:4096]
+	}
+	// Keep "typing…" visible for a believable moment instead of answering instantly.
+	if wait := typingDelay(reply) - time.Since(start); wait > 0 {
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+		}
 	}
 	if _, err := d.deliverText(ctx, conv, reply); err != nil {
 		d.Log.Error("auto-reply: send", "conversation", convID, "err", err)
@@ -145,13 +196,7 @@ func toTurns(msgs []store.Message) []ai.Turn {
 		if m.Type == "interactive" {
 			continue
 		}
-		var b struct {
-			Text string `json:"text"`
-		}
-		if json.Unmarshal(m.Body, &b) != nil {
-			continue
-		}
-		text := strings.TrimSpace(b.Text)
+		text := strings.TrimSpace(bodyText(m))
 		if text == "" {
 			continue
 		}
@@ -165,4 +210,13 @@ func toTurns(msgs []store.Message) []ai.Turn {
 		out = append(out, ai.Turn{Role: role, Text: text})
 	}
 	return out
+}
+
+// bodyText returns the text of a stored message, or "" for media without a caption.
+func bodyText(m store.Message) string {
+	var b struct {
+		Text string `json:"text"`
+	}
+	_ = json.Unmarshal(m.Body, &b)
+	return b.Text
 }

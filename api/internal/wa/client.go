@@ -58,12 +58,42 @@ func (c *Client) SendButtons(ctx context.Context, to, text string, buttons []But
 	})
 }
 
+// MarkReadTyping marks the customer's message as read (blue ticks) and shows "typing…"
+// in their chat until we reply or 25 seconds pass.
+func (c *Client) MarkReadTyping(ctx context.Context, wamid string) error {
+	_, err := c.post(ctx, map[string]any{
+		"messaging_product": "whatsapp",
+		"status":            "read",
+		"message_id":        wamid,
+		"typing_indicator":  map[string]string{"type": "text"},
+	})
+	return err
+}
+
 // send posts a message payload and returns the new message id (wamid).
 func (c *Client) send(ctx context.Context, to string, msg map[string]any) (string, error) {
 	msg["messaging_product"] = "whatsapp"
 	msg["recipient_type"] = "individual"
 	msg["to"] = to
-	buf, _ := json.Marshal(msg)
+	body, err := c.post(ctx, msg)
+	if err != nil {
+		return "", err
+	}
+	var parsed struct {
+		Messages []struct {
+			ID string `json:"id"`
+		} `json:"messages"`
+	}
+	_ = json.Unmarshal(body, &parsed)
+	if len(parsed.Messages) == 0 {
+		return "", fmt.Errorf("whatsapp api: no message id in response")
+	}
+	return parsed.Messages[0].ID, nil
+}
+
+// post sends a payload to the /messages endpoint and returns the response body.
+func (c *Client) post(ctx context.Context, payload map[string]any) ([]byte, error) {
+	buf, _ := json.Marshal(payload)
 
 	base := c.BaseURL
 	if base == "" {
@@ -73,7 +103,7 @@ func (c *Client) send(ctx context.Context, to string, msg map[string]any) (strin
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(buf))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("Content-Type", "application/json")
@@ -84,15 +114,12 @@ func (c *Client) send(ctx context.Context, to string, msg map[string]any) (strin
 	}
 	res, err := hc.Do(req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 
 	var parsed struct {
-		Messages []struct {
-			ID string `json:"id"`
-		} `json:"messages"`
 		Error *struct {
 			Code    int    `json:"code"`
 			Message string `json:"message"`
@@ -105,10 +132,7 @@ func (c *Client) send(ctx context.Context, to string, msg map[string]any) (strin
 		if parsed.Error != nil {
 			e.Code, e.Message = parsed.Error.Code, parsed.Error.Message
 		}
-		return "", e
+		return nil, e
 	}
-	if len(parsed.Messages) == 0 {
-		return "", fmt.Errorf("whatsapp api: no message id in response")
-	}
-	return parsed.Messages[0].ID, nil
+	return body, nil
 }

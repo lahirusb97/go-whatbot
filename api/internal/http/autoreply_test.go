@@ -33,7 +33,13 @@ func autoReplyServer(t *testing.T, mode string) (srv *httptest.Server, st *store
 		io.WriteString(w, `{"choices":[{"message":{"content":"Our SaaS starts at $10."}}],"usage":{"prompt_tokens":900,"completion_tokens":20}}`)
 	}))
 	t.Cleanup(oai.Close)
+	typingDelay = func(string) time.Duration { return 0 }
 	waSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(b), `"typing_indicator"`) {
+			io.WriteString(w, `{"success":true}`)
+			return
+		}
 		n := waCalls.Add(1)
 		fmt.Fprintf(w, `{"messages":[{"id":"wamid.OUT%d"}]}`, n)
 	}))
@@ -131,6 +137,60 @@ func TestLanguageFromText(t *testing.T) {
 		if got := languageFromText(in); got != want {
 			t.Errorf("languageFromText(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestWantsLanguageMenu(t *testing.T) {
+	for in, want := range map[string]bool{
+		"change language": true, "chaneg language": true, "Language": true, "භාෂාව වෙනස් කරන්න": true,
+		"i need start begining": true, "restart": true, "start over": true,
+		"English": false, "සිංහල": false, "hi": false, "price?": false,
+		"Does the system support a Tamil language option for SMS?": false,
+	} {
+		if got := wantsLanguageMenu(in); got != want {
+			t.Errorf("wantsLanguageMenu(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func textInbound(ts int64, wamid, text string) []byte {
+	return []byte(fmt.Sprintf(`{"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{
+ "metadata":{"phone_number_id":"111"},
+ "contacts":[{"wa_id":"94771234567","profile":{"name":"Nimal"}}],
+ "messages":[{"from":"94771234567","id":"%s","timestamp":"%d","type":"text","text":{"body":"%s"}}]}}]}]}`, wamid, ts, text))
+}
+
+func TestChangeLanguageResendsButtons(t *testing.T) {
+	srv, st, oaiCalls, waCalls := autoReplyServer(t, "auto")
+	now := time.Now().Unix()
+	for i, body := range [][]byte{freshInbound(now), buttonReply(now, "lang_en", "English"), textInbound(now, "wamid.IN9", "change language")} {
+		post(t, srv.URL+"/webhook", body, sign(body))
+		if !waitFor(func() bool { return waCalls.Load() == int32(i+1) }) {
+			t.Fatalf("step %d: wa=%d", i, waCalls.Load())
+		}
+	}
+	if oaiCalls.Load() != 1 {
+		t.Fatalf("change language must not call OpenAI, openai=%d", oaiCalls.Load())
+	}
+	msgs, _ := st.ListMessages(1, 0, 10)
+	if m := msgs[len(msgs)-1]; m.Type != "interactive" {
+		t.Fatalf("last message should be the language buttons, got %+v", m)
+	}
+}
+
+func TestLateRedeliveryIsNotAnswered(t *testing.T) {
+	srv, _, oaiCalls, waCalls := autoReplyServer(t, "auto")
+	now := time.Now().Unix()
+	for i, body := range [][]byte{freshInbound(now), buttonReply(now, "lang_en", "English")} {
+		post(t, srv.URL+"/webhook", body, sign(body))
+		waitFor(func() bool { return waCalls.Load() == int32(i+1) })
+	}
+	// Meta re-delivers a "hi" the customer wrote a few minutes ago, before our last reply.
+	body := textInbound(now-300, "wamid.OLD", "hi")
+	post(t, srv.URL+"/webhook", body, sign(body))
+	time.Sleep(300 * time.Millisecond)
+	if waCalls.Load() != 2 || oaiCalls.Load() != 1 {
+		t.Fatalf("late re-delivery must not be answered: wa=%d openai=%d", waCalls.Load(), oaiCalls.Load())
 	}
 }
 
