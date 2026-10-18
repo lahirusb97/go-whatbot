@@ -1,0 +1,23 @@
+[Unit]
+Description=WhatsApp inbox API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=whatsapp
+Group=whatsapp
+WorkingDirectory=__APP_DIR__
+# Read as root by systemd, so .env can stay chmod 600.
+EnvironmentFile=__APP_DIR__/.env
+ExecStart=__APP_DIR__/bin/server
+Restart=always
+RestartSec=3
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

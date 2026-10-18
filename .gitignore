@@ -3,3 +3,5 @@ api/data/
 bin/
 node_modules/
 web/dist/
+deploy/deploy.env
+.env.production
