@@ -15,16 +15,24 @@ DB_NAME    ?= whatsapp
 DB_USER    ?= whatsapp
 DB_PASS    ?=
 SSH_OPTS   ?=
+# Superuser connection for `make db` (default: sudo -u postgres psql)
+ADMIN_URL  ?=
 
 SSH   := ssh $(SSH_OPTS)
 RSYNC := rsync -az --info=stats0 -e "ssh $(SSH_OPTS)"
 BIN   := bin/server-linux-$(ARCH)
 
-.PHONY: admin dev-api dev-web build test \
+.PHONY: admin db dev-api dev-web build test \
         build-prod setup env deploy deploy-web deploy-api rollback logs status ssh check-host
 
 admin:
 	cd api && go run ./cmd/mkadmin $(EMAIL) $(PASSWORD)
+
+# Local DB: create role + database, own the public schema, write DATABASE_URL into .env.
+# make db [DB_PASS=...] [ADMIN_URL=postgres://postgres:pw@localhost:5432/postgres]
+db:
+	@DB_NAME='$(DB_NAME)' DB_USER='$(DB_USER)' DB_PASS='$(DB_PASS)' ADMIN_URL='$(ADMIN_URL)' \
+		ENV_FILE=.env bash deploy/create-db.sh
 
 dev-api:
 	cd api && go run ./cmd/server
@@ -52,7 +60,7 @@ build-prod:
 # One time per server: packages, app user, Postgres DB, systemd unit, nginx site, HTTPS.
 setup: check-host
 	@test -n "$(DOMAIN)" || { echo "DOMAIN is not set"; exit 1; }
-	$(RSYNC) deploy/setup.sh deploy/nginx.conf deploy/whatsapp.service $(HOST):/tmp/whatsapp-setup/
+	$(RSYNC) deploy/setup.sh deploy/create-db.sh deploy/nginx.conf deploy/whatsapp.service $(HOST):/tmp/whatsapp-setup/
 	$(SSH) -t $(HOST) 'sudo APP_DIR=$(APP_DIR) DOMAIN=$(DOMAIN) API_PORT=$(API_PORT) DEPLOY_USER=$$(whoami) \
 		CERT_EMAIL=$(CERT_EMAIL) DB_NAME=$(DB_NAME) DB_USER=$(DB_USER) DB_PASS='"'"'$(DB_PASS)'"'"' \
 		bash /tmp/whatsapp-setup/setup.sh && rm -rf /tmp/whatsapp-setup'

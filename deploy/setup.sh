@@ -25,18 +25,7 @@ fi
 if [ -n "${DB_PASS:-}" ]; then
   echo "==> Postgres database $DB_NAME"
   systemctl enable --now postgresql
-  sudo -u postgres psql -v ON_ERROR_STOP=1 -q <<SQL
-DO \$\$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN
-    CREATE ROLE "$DB_USER" LOGIN PASSWORD '$DB_PASS';
-  ELSE
-    ALTER ROLE "$DB_USER" PASSWORD '$DB_PASS';
-  END IF;
-END \$\$;
-SQL
-  sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'" | grep -q 1 \
-    || sudo -u postgres createdb -O "$DB_USER" "$DB_NAME"
-  echo "    DATABASE_URL=postgres://$DB_USER:<DB_PASS>@localhost:5432/$DB_NAME?sslmode=disable"
+  DB_NAME=$DB_NAME DB_USER=$DB_USER DB_PASS=$DB_PASS bash ./create-db.sh
 fi
 
 echo "==> systemd unit"
