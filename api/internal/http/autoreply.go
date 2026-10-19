@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"whatsapp-api/internal/ai"
-	"whatsapp-api/internal/hub"
 	"whatsapp-api/internal/store"
 	"whatsapp-api/internal/wa"
 )
@@ -64,7 +63,8 @@ func wantsLanguageMenu(text string) bool {
 		return false
 	}
 	for _, w := range []string{"language", "langauge", "lang", "භාෂාව", "basha", "bhasha",
-		"restart", "start over", "start again", "beginning", "begining", "menu"} {
+		"restart", "start over", "start again", "beginning", "begining", "menu", "reset",
+		"from the start", "from start", "නැවත ආරම්භ", "ආරම්භයේ"} {
 		if strings.Contains(t, w) {
 			return true
 		}
@@ -123,7 +123,7 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 			d.Log.Warn("auto-reply: typing indicator", "conversation", convID, "err", err)
 		}
 	}
-	if last.Type == "text" && wantsLanguageMenu(bodyText(last)) {
+	if (last.Type == "text" || last.Type == "interactive" || last.Type == "button") && wantsLanguageMenu(bodyText(last)) {
 		d.askLanguage(ctx, conv)
 		return
 	}
@@ -138,7 +138,24 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		return
 	}
 
-	history := toTurns(msgs)
+	// Fixed menu flow: language chosen -> menu; menu button -> info or trial. No OpenAI call.
+	if last.Type == "text" || last.Type == "interactive" || last.Type == "button" {
+		text := bodyText(last)
+		switch {
+		case languageFromText(text) != "":
+			d.sendMenu(ctx, conv, lang)
+			return
+		case menuAction(text) == "info":
+			d.sendInfo(ctx, conv, lang)
+			return
+		case menuAction(text) == "trial":
+			d.startTrial(ctx, conv, lang)
+			return
+		}
+	}
+
+	// Starting over: the model only sees what was said after the latest language question.
+	history := toTurns(msgs[afterLanguageQuestion(msgs):])
 	if len(history) == 0 {
 		return
 	}
@@ -172,20 +189,21 @@ func (d Deps) askLanguage(ctx context.Context, conv store.Conversation) {
 		d.Log.Error("auto-reply: mark language asked", "conversation", conv.ID, "err", err)
 		return
 	}
-	wamid, sendErr := d.WA.SendButtons(ctx, conv.WAID, langQuestion, []wa.Button{
+	d.sendButtons(ctx, conv, langQuestion, []wa.Button{
 		{ID: langButtonEN, Title: "English"},
 		{ID: langButtonSI, Title: "සිංහල"},
 	})
-	status, errText := "sent", ""
-	if sendErr != nil {
-		status, errText = "failed", sendErr.Error()
-		d.Log.Error("auto-reply: ask language", "conversation", conv.ID, "err", sendErr)
+}
+
+// afterLanguageQuestion returns the index of the first message after the most recent language
+// question we sent (0 if there is none), so a restart begins a fresh conversation for the model.
+func afterLanguageQuestion(msgs []store.Message) int {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if m := msgs[i]; m.Direction == "out" && m.Type == "interactive" && bodyText(m) == langQuestion {
+			return i + 1
+		}
 	}
-	if _, err := d.Store.SaveOutbound(conv.ID, wamid, "interactive", store.Body{Text: langQuestion}, status, errText); err != nil {
-		d.Log.Error("auto-reply: save language question", "conversation", conv.ID, "err", err)
-		return
-	}
-	d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: conv.ID})
+	return 0
 }
 
 // toTurns converts stored messages to model turns, dropping the language question/answer

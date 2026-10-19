@@ -101,3 +101,4 @@ for _ in 1 2 3 4 5; do
 done
 echo "    API did not answer — check: sudo journalctl -u whatsapp -n 50"
 exit 1
+``

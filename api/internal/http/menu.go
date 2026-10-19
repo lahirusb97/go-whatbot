@@ -1,0 +1,125 @@
+package http
+
+import (
+	"context"
+	"strings"
+
+	"whatsapp-api/internal/hub"
+	"whatsapp-api/internal/store"
+	"whatsapp-api/internal/wa"
+)
+
+// Quick-reply button ids for the main menu shown after the customer picks a language.
+const (
+	menuButtonTrial = "menu_trial"
+	menuButtonInfo  = "menu_info"
+	// Re-sends the language buttons, i.e. starts the conversation over.
+	menuButtonRestart = "menu_restart"
+)
+
+// menuText holds the fixed (no OpenAI call) wording of the menu flow, per language.
+type menuText struct {
+	menu, info, infoFollowUp, trialStart string
+	trialBtn, infoBtn, restartBtn        string
+}
+
+var menus = map[string]menuText{
+	"en": {
+		menu:       "Great! How can we help you today?",
+		trialBtn:   "Free 30-day trial",
+		infoBtn:    "Software info",
+		restartBtn: "Change language",
+		info: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
+			"• Patient records\n" +
+			"• Vision (eye test) management\n" +
+			"• Order management: frames, stock lenses and external lenses\n" +
+			"• Inventory management for all of them\n" +
+			"• Order creation and tracking\n" +
+			"• Revenue collection and advance payments",
+		infoFollowUp: "Would you like to try it? You can activate a free 30-day trial.",
+		trialStart:   "Wonderful! 🎉 Let's get your free 30-day trial started. What is your name?",
+	},
+	"si": {
+		menu:       "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
+		trialBtn:   "නොමිල දින 30 trial",
+		infoBtn:    "Software විස්තර",
+		restartBtn: "භාෂාව වෙනස් කරන්න",
+		info: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
+			"• Patient records\n" +
+			"• Vision (eye test) management\n" +
+			"• Order management: frames, stock lenses සහ external lenses\n" +
+			"• ඒ ඔක්කොම සඳහා Inventory management\n" +
+			"• Orders හදලා track කරන්න\n" +
+			"• Revenue එක collect කිරීම සහ advance payments",
+		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 30ක trial එකක් activate කරගන්න පුළුවන්.",
+		trialStart:   "නියමයි! 🎉 ඔබේ නොමිල දින 30 trial එක පටන් ගමු. ඔබේ නම කියන්න පුළුවන්ද?",
+	},
+}
+
+func menuFor(lang string) menuText {
+	if m, ok := menus[lang]; ok {
+		return m
+	}
+	return menus["en"]
+}
+
+// menuAction recognises the tapped menu button (or a short typed equivalent):
+// "trial", "info" or "".
+func menuAction(text string) string {
+	t := strings.ToLower(strings.TrimSpace(text))
+	if t == "" || len(strings.Fields(t)) > 4 {
+		return ""
+	}
+	if strings.Contains(t, "trial") {
+		return "trial"
+	}
+	if strings.Contains(t, "info") || strings.Contains(t, "විස්තර") {
+		return "info"
+	}
+	return ""
+}
+
+// sendButtons sends a quick-reply message and stores it in the conversation.
+func (d Deps) sendButtons(ctx context.Context, conv store.Conversation, text string, buttons []wa.Button) {
+	wamid, sendErr := d.WA.SendButtons(ctx, conv.WAID, text, buttons)
+	status, errText := "sent", ""
+	if sendErr != nil {
+		status, errText = "failed", sendErr.Error()
+		d.Log.Error("auto-reply: send buttons", "conversation", conv.ID, "err", sendErr)
+	}
+	if _, err := d.Store.SaveOutbound(conv.ID, wamid, "interactive", store.Body{Text: text}, status, errText); err != nil {
+		d.Log.Error("auto-reply: save buttons", "conversation", conv.ID, "err", err)
+		return
+	}
+	d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: conv.ID})
+}
+
+// sendMenu offers the free trial and the software information.
+func (d Deps) sendMenu(ctx context.Context, conv store.Conversation, lang string) {
+	m := menuFor(lang)
+	d.sendButtons(ctx, conv, m.menu, []wa.Button{
+		{ID: menuButtonTrial, Title: m.trialBtn},
+		{ID: menuButtonInfo, Title: m.infoBtn},
+		{ID: menuButtonRestart, Title: m.restartBtn},
+	})
+}
+
+// sendInfo describes the software, then offers the trial again.
+func (d Deps) sendInfo(ctx context.Context, conv store.Conversation, lang string) {
+	m := menuFor(lang)
+	if _, err := d.deliverText(ctx, conv, m.info); err != nil {
+		d.Log.Error("auto-reply: send info", "conversation", conv.ID, "err", err)
+		return
+	}
+	d.sendButtons(ctx, conv, m.infoFollowUp, []wa.Button{
+		{ID: menuButtonTrial, Title: m.trialBtn},
+		{ID: menuButtonRestart, Title: m.restartBtn},
+	})
+}
+
+// startTrial asks for the customer's name; the model collects the rest (see the knowledge file).
+func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang string) {
+	if _, err := d.deliverText(ctx, conv, menuFor(lang).trialStart); err != nil {
+		d.Log.Error("auto-reply: start trial", "conversation", conv.ID, "err", err)
+	}
+}

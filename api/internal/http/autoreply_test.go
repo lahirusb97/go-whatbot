@@ -1,7 +1,6 @@
 package http
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -78,8 +77,8 @@ func buttonReply(ts int64, id, title string) []byte {
 	return []byte(fmt.Sprintf(`{"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{
  "metadata":{"phone_number_id":"111"},
  "contacts":[{"wa_id":"94771234567","profile":{"name":"Nimal"}}],
- "messages":[{"from":"94771234567","id":"wamid.IN2","timestamp":"%d","type":"interactive",
-   "interactive":{"type":"button_reply","button_reply":{"id":"%s","title":"%s"}}}]}}]}]}`, ts, id, title))
+ "messages":[{"from":"94771234567","id":"wamid.B_%[2]s","timestamp":"%[1]d","type":"interactive",
+   "interactive":{"type":"button_reply","button_reply":{"id":"%[2]s","title":"%[3]s"}}}]}}]}]}`, ts, id, title))
 }
 
 func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
@@ -101,30 +100,99 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 		t.Fatalf("want inbound + language question, got %+v", msgs)
 	}
 
-	// Customer taps Sinhala: language stored and the original question answered.
+	// Customer taps Sinhala: language stored and the menu (trial / info buttons) shown, no OpenAI call.
 	body = buttonReply(time.Now().Unix(), "lang_si", "සිංහල")
 	if c := post(t, srv.URL+"/webhook", body, sign(body)); c != 200 {
 		t.Fatalf("webhook: %d", c)
 	}
 	if !waitFor(func() bool { return waCalls.Load() == 2 }) {
-		t.Fatalf("expected AI reply, openai=%d wa=%d", oaiCalls.Load(), waCalls.Load())
+		t.Fatalf("expected menu, openai=%d wa=%d", oaiCalls.Load(), waCalls.Load())
 	}
 	if lang, _, _ := st.Language(1); lang != "si" {
 		t.Fatalf("language = %q, want si", lang)
 	}
+	if oaiCalls.Load() != 0 {
+		t.Fatalf("menu must not call OpenAI")
+	}
+	msgs, _ = st.ListMessages(1, 0, 10)
+	if m := msgs[len(msgs)-1]; m.Type != "interactive" || bodyText(m) != menus["si"].menu {
+		t.Fatalf("last message should be the Sinhala menu, got %+v", m)
+	}
+
+	// "Software info" button: fixed description plus a trial button (2 sends), no OpenAI call.
+	body = buttonReply(time.Now().Unix(), menuButtonInfo, menus["si"].infoBtn)
+	post(t, srv.URL+"/webhook", body, sign(body))
+	if !waitFor(func() bool { return waCalls.Load() == 4 }) {
+		t.Fatalf("expected info + trial button, wa=%d", waCalls.Load())
+	}
+	msgs, _ = st.ListMessages(1, 0, 20)
+	if got := bodyText(msgs[len(msgs)-2]); got != menus["si"].info {
+		t.Fatalf("info text = %q", got)
+	}
+	if m := msgs[len(msgs)-1]; m.Type != "interactive" || bodyText(m) != menus["si"].infoFollowUp {
+		t.Fatalf("last message should offer the trial, got %+v", m)
+	}
+
+	// "Free trial" button: asks for the name, still no OpenAI call.
+	body = buttonReply(time.Now().Unix(), menuButtonTrial, menus["si"].trialBtn)
+	post(t, srv.URL+"/webhook", body, sign(body))
+	if !waitFor(func() bool { return waCalls.Load() == 5 }) {
+		t.Fatalf("expected trial question, wa=%d", waCalls.Load())
+	}
+	if oaiCalls.Load() != 0 {
+		t.Fatalf("fixed menu flow must not call OpenAI")
+	}
+
+	// Free text after that goes to the model, with the Sinhala rule and without the buttons.
+	body = textInbound(time.Now().Unix(), "wamid.IN7", "Amila")
+	post(t, srv.URL+"/webhook", body, sign(body))
+	if !waitFor(func() bool { return waCalls.Load() == 6 }) {
+		t.Fatalf("expected AI reply, openai=%d wa=%d", oaiCalls.Load(), waCalls.Load())
+	}
 	req, _ := lastOpenAIBody.Load().(string)
-	if !strings.Contains(req, "Reply in Sinhala script") || !strings.Contains(req, "price?") {
-		t.Fatalf("OpenAI request missing Sinhala rule or question: %s", req)
+	if !strings.Contains(req, "Reply in Sinhala script") || !strings.Contains(req, "Amila") {
+		t.Fatalf("OpenAI request missing Sinhala rule or message: %s", req)
 	}
 	if strings.Contains(req, "Please choose your language") {
 		t.Fatalf("language question should not be sent to OpenAI")
 	}
+}
 
-	msgs, _ = st.ListMessages(1, 0, 10)
-	var b struct{ Text string }
-	json.Unmarshal(msgs[len(msgs)-1].Body, &b)
-	if msgs[len(msgs)-1].Direction != "out" || b.Text != "Our SaaS starts at $10." {
-		t.Fatalf("last message should be the AI reply, got %+v", msgs[len(msgs)-1])
+func TestRestartForgetsEarlierChat(t *testing.T) {
+	srv, st, oaiCalls, waCalls := autoReplyServer(t, "auto")
+	now := time.Now().Unix()
+	steps := [][]byte{
+		freshInbound(now),                                           // 1: language buttons
+		buttonReply(now, "lang_en", "English"),                      // 2: menu
+		textInbound(now, "wamid.IN5", "Old question about stock"),   // 3: AI
+		buttonReply(now, menuButtonRestart, menus["en"].restartBtn), // 4: language buttons again
+		buttonReply(now, "lang_si", "සිංහල"),                        // 5: menu
+		textInbound(now, "wamid.IN6", "New question"),               // 6: AI
+	}
+	for i, body := range steps {
+		post(t, srv.URL+"/webhook", body, sign(body))
+		if !waitFor(func() bool { return waCalls.Load() == int32(i+1) }) {
+			t.Fatalf("step %d: wa=%d openai=%d", i+1, waCalls.Load(), oaiCalls.Load())
+		}
+	}
+	if lang, _, _ := st.Language(1); lang != "si" {
+		t.Fatalf("language after restart = %q, want si", lang)
+	}
+	req, _ := lastOpenAIBody.Load().(string)
+	if !strings.Contains(req, "New question") || strings.Contains(req, "Old question") || !strings.Contains(req, "Reply in Sinhala script") {
+		t.Fatalf("after a restart the model must not see the old chat: %s", req)
+	}
+}
+
+func TestMenuAction(t *testing.T) {
+	for in, want := range map[string]string{
+		"Free 30-day trial": "trial", "නොමිල දින 30 trial": "trial", "trial": "trial",
+		"Software info": "info", "Software විස්තර": "info", "info": "info",
+		"hi": "", "": "", "can I see what is in the free trial please": "",
+	} {
+		if got := menuAction(in); got != want {
+			t.Errorf("menuAction(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 
@@ -143,7 +211,7 @@ func TestLanguageFromText(t *testing.T) {
 func TestWantsLanguageMenu(t *testing.T) {
 	for in, want := range map[string]bool{
 		"change language": true, "chaneg language": true, "Language": true, "භාෂාව වෙනස් කරන්න": true,
-		"i need start begining": true, "restart": true, "start over": true,
+		"i need start begining": true, "Change language": true, "reset": true, "restart": true, "start over": true,
 		"English": false, "සිංහල": false, "hi": false, "price?": false,
 		"Does the system support a Tamil language option for SMS?": false,
 	} {
@@ -169,7 +237,7 @@ func TestChangeLanguageResendsButtons(t *testing.T) {
 			t.Fatalf("step %d: wa=%d", i, waCalls.Load())
 		}
 	}
-	if oaiCalls.Load() != 1 {
+	if oaiCalls.Load() != 0 {
 		t.Fatalf("change language must not call OpenAI, openai=%d", oaiCalls.Load())
 	}
 	msgs, _ := st.ListMessages(1, 0, 10)
@@ -189,7 +257,7 @@ func TestLateRedeliveryIsNotAnswered(t *testing.T) {
 	body := textInbound(now-300, "wamid.OLD", "hi")
 	post(t, srv.URL+"/webhook", body, sign(body))
 	time.Sleep(300 * time.Millisecond)
-	if waCalls.Load() != 2 || oaiCalls.Load() != 1 {
+	if waCalls.Load() != 2 || oaiCalls.Load() != 0 {
 		t.Fatalf("late re-delivery must not be answered: wa=%d openai=%d", waCalls.Load(), oaiCalls.Load())
 	}
 }
@@ -222,6 +290,10 @@ func TestTypedLanguageSwitchesReplyLanguage(t *testing.T) {
 	}
 	if lang, _, _ := st.Language(1); lang != "en" {
 		t.Fatalf("language after typing English = %q, want en", lang)
+	}
+	send(textInbound(now, "wamid.IN4", "how much?"))
+	if !waitFor(func() bool { return waCalls.Load() == 4 }) {
+		t.Fatalf("expected an AI reply, openai=%d", oaiCalls.Load())
 	}
 	req, _ := lastOpenAIBody.Load().(string)
 	if !strings.Contains(req, "Reply in English") {
