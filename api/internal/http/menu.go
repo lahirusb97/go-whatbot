@@ -168,9 +168,13 @@ func (d Deps) sendInfo(ctx context.Context, conv store.Conversation, lang, produ
 	})
 }
 
-// startTrial asks for the customer's name to start the trial or book the demo;
-// the model collects the rest (see the product's knowledge file).
+// startTrial starts the trial or books the demo. For a trial we can register from the chat, it
+// offers the WhatsApp name and number for confirmation (see confirmDetails); otherwise it asks for
+// the name and the model collects the rest (see the product's knowledge file).
 func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang, product string) {
+	if d.confirmDetails(ctx, conv, lang, product) {
+		return
+	}
 	_, _, start := menuFor(lang).next(product)
 	if _, err := d.deliverText(ctx, conv, start); err != nil {
 		d.Log.Error("auto-reply: start trial", "conversation", conv.ID, "err", err)

@@ -38,17 +38,36 @@ type Details struct {
 	Name         string // the owner's / doctor's name
 	BusinessName string // shop or clinic name
 	Address      string // town or city; required for clinics
+	// NewOnly: the mobile is not the customer's own WhatsApp number, so it may only open a new
+	// account; the app refuses (ErrTaken) instead of sending a link to an existing one.
+	NewOnly bool
 }
 
 // Result is the link to send back. Created is false when the number already had an account:
-// the link then signs in to that account.
+// the link then signs in to that account. Password is set only for a new account (the app
+// returns it once); Mobile is the number the customer signs in with.
 type Result struct {
 	LoginURL string
 	Created  bool
+	Mobile   string
+	Password string
 }
 
-// ErrNotConfigured means the product's endpoint or key is not set.
-var ErrNotConfigured = errors.New("provisioning not configured for this product")
+// LoginPage is the app's normal sign-in page, next to the one-time link
+// ("…/#/login-link?token=…" -> "…/#/login", "…/login-link?token=…" -> "…/login").
+func (r Result) LoginPage() string {
+	if i := strings.Index(r.LoginURL, "login-link"); i >= 0 {
+		return r.LoginURL[:i] + "login"
+	}
+	return r.LoginURL
+}
+
+var (
+	// ErrNotConfigured means the product's endpoint or key is not set.
+	ErrNotConfigured = errors.New("provisioning not configured for this product")
+	// ErrTaken means a NewOnly registration's mobile already has an account.
+	ErrTaken = errors.New("mobile number already registered")
+)
 
 // Enabled reports whether product can be registered from the chat.
 func (c *Client) Enabled(product string) bool {
@@ -79,20 +98,40 @@ func LocalMobile(waID string) string {
 	return "+" + d
 }
 
-// Register creates the account (or finds the number's existing one) and returns a sign-in link.
-func (c *Client) Register(ctx context.Context, product, waID string, d Details) (Result, error) {
+// NormalizeMobile turns a number the customer typed into the same form as LocalMobile:
+// "+94 77 123 4567", "94771234567" and "077-123 4567" all become "0771234567". "" if it has no digits.
+func NormalizeMobile(s string) string {
+	s = strings.TrimSpace(s)
+	plus := strings.HasPrefix(s, "+")
+	d := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, s)
+	switch {
+	case d == "":
+		return ""
+	case strings.HasPrefix(d, "94") && len(d) == 11, plus:
+		return LocalMobile(d)
+	}
+	return d
+}
+
+// Register creates the account (or, unless d.NewOnly, finds the number's existing one) and returns
+// a sign-in link. mobile is the number the customer signs in with (see LocalMobile, NormalizeMobile).
+func (c *Client) Register(ctx context.Context, product, mobile string, d Details) (Result, error) {
 	if !c.Enabled(product) {
 		return Result{}, ErrNotConfigured
 	}
 	t, _ := c.target(product)
-	mobile := LocalMobile(waID)
 
 	// The two apps were written separately and name their fields differently.
-	var payload map[string]string
+	var payload map[string]any
 	if product == Clinic {
-		payload = map[string]string{"name": d.Name, "mobileNumber": mobile, "clinicName": d.BusinessName, "address": d.Address}
+		payload = map[string]any{"name": d.Name, "mobileNumber": mobile, "clinicName": d.BusinessName, "address": d.Address, "newOnly": d.NewOnly}
 	} else {
-		payload = map[string]string{"name": d.Name, "mobile": mobile, "shop_name": d.BusinessName}
+		payload = map[string]any{"name": d.Name, "mobile": mobile, "shop_name": d.BusinessName, "new_only": d.NewOnly}
 	}
 	buf, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL, bytes.NewReader(buf))
@@ -113,6 +152,12 @@ func (c *Client) Register(ctx context.Context, product, waID string, d Details) 
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+	// Both apps answer an already-registered mobile with a "mobileNumber"/"already registered" error
+	// (clinic: 422, optical: 409); only a NewOnly call can get it for an active owner.
+	if d.NewOnly && (res.StatusCode == http.StatusConflict || res.StatusCode == http.StatusUnprocessableEntity) &&
+		strings.Contains(strings.ToLower(string(body)), "already registered") {
+		return Result{}, ErrTaken
+	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated {
 		return Result{}, fmt.Errorf("provision %s: %d %s", product, res.StatusCode, strings.TrimSpace(string(body)))
 	}
@@ -121,6 +166,7 @@ func (c *Client) Register(ctx context.Context, product, waID string, d Details) 
 		LoginURL      string `json:"loginUrl"`
 		LoginURLSnake string `json:"login_url"`
 		Created       bool   `json:"created"`
+		Password      string `json:"password"`
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
 		return Result{}, fmt.Errorf("provision %s: bad response: %w", product, err)
@@ -132,5 +178,5 @@ func (c *Client) Register(ctx context.Context, product, waID string, d Details) 
 	if !strings.HasPrefix(link, "https://") && !strings.HasPrefix(link, "http://") {
 		return Result{}, fmt.Errorf("provision %s: response has no login link", product)
 	}
-	return Result{LoginURL: link, Created: out.Created}, nil
+	return Result{LoginURL: link, Created: out.Created, Mobile: mobile, Password: out.Password}, nil
 }

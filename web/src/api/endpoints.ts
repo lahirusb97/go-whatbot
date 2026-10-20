@@ -10,6 +10,7 @@ export const endpoints = {
   },
   conversations: {
     list: `${API}/conversations`,
+    unreadByProduct: `${API}/conversations/unread-by-product`,
     thread: (id: string | number) => `${API}/conversations/${id}`,
     read: (id: string | number) => `${API}/conversations/${id}/read`,
   },

@@ -27,6 +27,8 @@ export interface Conversation {
   unreadCount: number
   lastInboundAt: number
   windowOpen: boolean
+  /** Product the customer asked about; '' when not known yet. */
+  product: Product | ''
   lastMessage?: {
     type: string
     body: MessageBody
@@ -34,6 +36,11 @@ export interface Conversation {
     status: MessageStatus
   }
 }
+
+export type Product = 'channeling' | 'clinic' | 'optical'
+
+/** An inbox tab: one product, 'other' (not known yet) or '' (all chats). */
+export type ProductTab = Product | 'other' | ''
 
 export interface Thread {
   conversation: Conversation

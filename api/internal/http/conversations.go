@@ -14,18 +14,36 @@ import (
 func mountConversations(d Deps) func(chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", d.listConversations)
+		r.Get("/unread-by-product", d.unreadByProduct)
 		r.Get("/{id}", d.getThread)
 		r.Post("/{id}/read", d.markRead)
 	}
 }
 
 func (d Deps) listConversations(w http.ResponseWriter, r *http.Request) {
-	list, err := d.Store.ListConversations(r.URL.Query().Get("q"))
+	product := r.URL.Query().Get("product")
+	switch product {
+	case "", productOptical, productChanneling, productClinic, store.ProductOther:
+	default:
+		writeError(w, http.StatusBadRequest, "product must be optical, channeling, clinic or other")
+		return
+	}
+	list, err := d.Store.ListConversations(r.URL.Query().Get("q"), product)
 	if err != nil {
 		d.serverError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+// unreadByProduct backs the inbox tabs' unread counts.
+func (d Deps) unreadByProduct(w http.ResponseWriter, r *http.Request) {
+	counts, err := d.Store.UnreadByProduct()
+	if err != nil {
+		d.serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, counts)
 }
 
 func (d Deps) getThread(w http.ResponseWriter, r *http.Request) {

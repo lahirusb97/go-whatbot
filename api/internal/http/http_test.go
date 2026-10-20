@@ -97,7 +97,7 @@ func TestWebhookSignatureAndDedupe(t *testing.T) {
 		}
 	}
 
-	convs, _ := st.ListConversations("")
+	convs, _ := st.ListConversations("", "")
 	if len(convs) != 1 || convs[0].ContactName != "Nimal" || convs[0].UnreadCount != 1 {
 		t.Fatalf("unexpected conversations: %+v", convs)
 	}
@@ -165,7 +165,7 @@ func TestAuthAndSend(t *testing.T) {
 		return r.StatusCode, b
 	}
 
-	convs, _ := st.ListConversations("")
+	convs, _ := st.ListConversations("", "")
 	// The sample payload is from 2025, so the 24h window is closed: sending must be refused.
 	if c, _ := do("POST", "/api/v1/messages", `{"conversationId":`+itoa(convs[0].ID)+`,"text":"hello"}`); c != 422 {
 		t.Fatalf("closed window: want 422, got %d", c)

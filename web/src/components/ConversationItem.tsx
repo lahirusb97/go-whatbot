@@ -2,15 +2,17 @@ import { NavLink } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
 import { displayName, listTime, previewText } from '@/lib/format'
+import { PRODUCT_TAG } from '@/lib/products'
 import type { Conversation } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 import ContactAvatar from './ContactAvatar'
 import MessageTicks from './MessageTicks'
 
-export default function ConversationItem({ c }: { c: Conversation }) {
+export default function ConversationItem({ c, showProduct = false }: { c: Conversation; showProduct?: boolean }) {
   const name = displayName(c)
   const last = c.lastMessage
+  const tag = showProduct && c.product ? PRODUCT_TAG[c.product] : null
 
   return (
     <NavLink
@@ -22,7 +24,12 @@ export default function ConversationItem({ c }: { c: Conversation }) {
       <ContactAvatar name={name} seed={c.waId} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate font-medium">{name}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium">{name}</span>
+            {tag && (
+              <span className={cn('shrink-0 rounded px-1.5 py-px text-[11px] font-medium', tag.className)}>{tag.label}</span>
+            )}
+          </span>
           <span className={cn('shrink-0 text-xs', c.unreadCount > 0 ? 'font-medium text-primary' : 'text-muted-foreground')}>
             {listTime(c.lastMessageAt)}
           </span>

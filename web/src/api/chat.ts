@@ -1,16 +1,28 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { Conversation, Message, Thread } from '@/lib/types'
+import type { Conversation, Message, ProductTab, Thread } from '@/lib/types'
 
 import { api } from './client'
 import { endpoints } from './endpoints'
 
-export const useConversations = (q: string) =>
+export const useConversations = (q: string, product: ProductTab = '') =>
   useQuery({
-    queryKey: ['conversations', q],
-    queryFn: () =>
-      api<Conversation[]>(endpoints.conversations.list + (q ? `?q=${encodeURIComponent(q)}` : '')),
+    queryKey: ['conversations', q, product],
+    queryFn: () => {
+      const params = new URLSearchParams()
+      if (q) params.set('q', q)
+      if (product) params.set('product', product)
+      const qs = params.toString()
+      return api<Conversation[]>(endpoints.conversations.list + (qs ? `?${qs}` : ''))
+    },
     placeholderData: keepPreviousData,
+  })
+
+/** Chats with unread messages per tab. Under the 'conversations' key, so it refreshes with the list. */
+export const useUnreadByProduct = () =>
+  useQuery({
+    queryKey: ['conversations', 'unread-by-product'],
+    queryFn: () => api<Partial<Record<ProductTab, number>>>(endpoints.conversations.unreadByProduct),
   })
 
 export const useThread = (id: number) =>

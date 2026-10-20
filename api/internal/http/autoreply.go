@@ -150,6 +150,12 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		case languageFromText(text) != "":
 			d.sendMenu(ctx, conv, lang, product)
 			return
+		case confirmAnswer(text, msgs) == "yes":
+			d.detailsConfirmed(ctx, conv, lang, product)
+			return
+		case confirmAnswer(text, msgs) == "no":
+			d.sendTrialText(ctx, conv, trialFor(lang).changeDetails)
+			return
 		case menuAction(text) == "info":
 			d.sendInfo(ctx, conv, lang, product)
 			return

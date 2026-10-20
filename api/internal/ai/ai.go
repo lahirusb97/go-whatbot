@@ -60,6 +60,7 @@ type Registration struct {
 	Name         string `json:"name"`
 	BusinessName string `json:"business_name"`
 	Address      string `json:"address"`
+	Mobile       string `json:"mobile"` // empty: their WhatsApp number
 }
 
 // Answer is the model's next step: a message to send, or a trial account to register.
@@ -71,14 +72,15 @@ type Answer struct {
 // registerTool is sent byte-identical on every call that offers it, so the prompt prefix stays cacheable.
 var registerTool = json.RawMessage(`[{"type":"function","function":{
 "name":"register_trial",
-"description":"Register the customer's free 30-day trial account and send them a one-time link that signs them straight in, with no user name or password. Call it once you have their name and their shop or clinic name (and, for a clinic, its town). Also call it again if the customer asks for a new sign-in link. Their mobile number is their WhatsApp number: never ask for a mobile number, password or email.",
+"description":"Register the customer's free 30-day trial account and send them a one-time link that signs them straight in, with no user name or password. Call it once you have their name and their shop or clinic name (and, for a clinic, its town). Also call it again if the customer asks for a new sign-in link. Never ask for a password or email.",
 "parameters":{"type":"object","additionalProperties":false,
 "properties":{
 "product":{"type":"string","enum":["optical","clinic"],"description":"optical = Eyevixa Optical; clinic = Personal Doctor Clinic"},
 "name":{"type":"string","description":"The customer's name (for a clinic, the doctor's name)"},
 "business_name":{"type":"string","description":"The optical shop name or the clinic name"},
-"address":{"type":"string","description":"Town or city of the clinic. Required for clinic; empty for optical."}},
-"required":["product","name","business_name","address"]}}}]`)
+"address":{"type":"string","description":"Town or city of the clinic. Required for clinic; empty for optical."},
+"mobile":{"type":"string","description":"Only if the customer chose a different mobile number to sign in with. Empty to use their WhatsApp number (the default, and always after they confirmed their details)."}},
+"required":["product","name","business_name","address","mobile"]}}}]`)
 
 // Turn is one message of conversation history. Role is "user" or "assistant".
 type Turn struct {

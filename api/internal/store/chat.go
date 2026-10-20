@@ -45,6 +45,8 @@ type Conversation struct {
 	LastInboundAt int64        `json:"lastInboundAt"`
 	WindowOpen    bool         `json:"windowOpen"`
 	Last          *LastMessage `json:"lastMessage,omitempty"`
+	// Product the customer asked about ("optical", "channeling", "clinic"), "" when not known yet.
+	Product string `json:"product"`
 }
 
 func (c *Conversation) setWindow() {
@@ -200,17 +202,25 @@ func (s *Store) SaveWebhookEvent(payload []byte) error {
 	return err
 }
 
-func (s *Store) ListConversations(q string) ([]Conversation, error) {
+// ProductOther filters ListConversations to chats whose product isn't known yet.
+const ProductOther = "other"
+
+// ListConversations returns the latest 200 chats matching q (name or number). product narrows them to
+// one product's chats ("optical", "channeling", "clinic"), ProductOther to unknown ones, "" to all.
+func (s *Store) ListConversations(q, product string) ([]Conversation, error) {
 	rows, err := s.DB.Query(
 		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0),
-		        COALESCE(m.type, ''), COALESCE(m.body, '{}'), COALESCE(m.direction, ''), COALESCE(m.status, '')
+		        COALESCE(m.type, ''), COALESCE(m.body, '{}'), COALESCE(m.direction, ''), COALESCE(m.status, ''),
+		        COALESCE(p.product, '')
 		 FROM conversations c
 		 JOIN contacts ct ON ct.id = c.contact_id
+		 LEFT JOIN conversation_prefs p ON p.conversation_id = c.id
 		 LEFT JOIN messages m ON m.id = (
 		     SELECT id FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1)
 		 WHERE ($1::text = '' OR ct.name ILIKE '%' || $1::text || '%' OR ct.wa_id LIKE '%' || $1::text || '%')
+		   AND ($2::text = '' OR COALESCE(p.product, '') = CASE WHEN $2::text = 'other' THEN '' ELSE $2::text END)
 		 ORDER BY c.last_message_at DESC
-		 LIMIT 200`, q,
+		 LIMIT 200`, q, product,
 	)
 	if err != nil {
 		return nil, err
@@ -223,7 +233,7 @@ func (s *Store) ListConversations(q string) ([]Conversation, error) {
 		var lm LastMessage
 		var body string
 		if err := rows.Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt,
-			&lm.Type, &body, &lm.Direction, &lm.Status); err != nil {
+			&lm.Type, &body, &lm.Direction, &lm.Status, &c.Product); err != nil {
 			return nil, err
 		}
 		if lm.Direction != "" {
@@ -232,6 +242,28 @@ func (s *Store) ListConversations(q string) ([]Conversation, error) {
 		}
 		c.setWindow()
 		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// UnreadByProduct counts chats with unread messages per product; unknown products count as ProductOther.
+func (s *Store) UnreadByProduct() (map[string]int, error) {
+	rows, err := s.DB.Query(
+		`SELECT COALESCE(NULLIF(p.product, ''), 'other'), count(*)
+		 FROM conversations c LEFT JOIN conversation_prefs p ON p.conversation_id = c.id
+		 WHERE c.unread_count > 0 GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var p string
+		var n int
+		if err := rows.Scan(&p, &n); err != nil {
+			return nil, err
+		}
+		out[p] = n
 	}
 	return out, rows.Err()
 }
