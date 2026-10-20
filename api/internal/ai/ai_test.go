@@ -84,8 +84,50 @@ func TestSinhalaModelFailureFallsBack(t *testing.T) {
 	defer srv.Close()
 	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "small", ModelSI: "big"}
 
-	out, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "si", "")
-	if err != nil || out != "from small" {
-		t.Fatalf("want fallback reply, got %q, %v", out, err)
+	ans, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "si", "")
+	if err != nil || ans.Text != "from small" {
+		t.Fatalf("want fallback reply, got %q, %v", ans.Text, err)
+	}
+}
+
+func TestRegisterToolOfferedOnlyForTrialProducts(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = string(b)
+		io.WriteString(w, `{"choices":[{"message":{"content":"ok"}}]}`)
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m", CanRegister: func(p string) bool { return p == "clinic" }}
+
+	for product, want := range map[string]bool{"clinic": true, "": true, "optical": false, "channeling": false} {
+		if _, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", product); err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(got, `"register_trial"`); has != want {
+			t.Errorf("product %q: tool offered = %v, want %v", product, has, want)
+		}
+	}
+	c.CanRegister = nil
+	c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", "clinic")
+	if strings.Contains(got, `"tools"`) {
+		t.Error("no CanRegister: tool must not be offered")
+	}
+}
+
+func TestReplyReturnsRegistration(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"register_trial","arguments":"{\"product\":\"clinic\",\"name\":\"Dr Nimal\",\"business_name\":\"Nimal Clinic\",\"address\":\"Kandy\"}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m", CanRegister: func(string) bool { return true }}
+
+	ans, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Kandy"}}, "en", "clinic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Registration{Product: "clinic", Name: "Dr Nimal", BusinessName: "Nimal Clinic", Address: "Kandy"}
+	if ans.Register == nil || *ans.Register != want || ans.Text != "" {
+		t.Fatalf("answer = %+v", ans)
 	}
 }

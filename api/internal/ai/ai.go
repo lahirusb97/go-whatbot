@@ -49,7 +49,36 @@ type Client struct {
 	ModelSI      string // optional: a stronger model for Sinhala chats; defaults to Model
 	KnowledgeDir string
 	HTTP         *http.Client
+	// CanRegister reports whether a product's trial can be registered from the chat. When it
+	// does, the model is given the register_trial tool for that product.
+	CanRegister func(product string) bool
 }
+
+// Registration is what the model collected when it calls register_trial.
+type Registration struct {
+	Product      string `json:"product"` // "optical" or "clinic"
+	Name         string `json:"name"`
+	BusinessName string `json:"business_name"`
+	Address      string `json:"address"`
+}
+
+// Answer is the model's next step: a message to send, or a trial account to register.
+type Answer struct {
+	Text     string
+	Register *Registration
+}
+
+// registerTool is sent byte-identical on every call that offers it, so the prompt prefix stays cacheable.
+var registerTool = json.RawMessage(`[{"type":"function","function":{
+"name":"register_trial",
+"description":"Register the customer's free 30-day trial account and send them a one-time link that signs them straight in, with no user name or password. Call it once you have their name and their shop or clinic name (and, for a clinic, its town). Also call it again if the customer asks for a new sign-in link. Their mobile number is their WhatsApp number: never ask for a mobile number, password or email.",
+"parameters":{"type":"object","additionalProperties":false,
+"properties":{
+"product":{"type":"string","enum":["optical","clinic"],"description":"optical = Eyevixa Optical; clinic = Personal Doctor Clinic"},
+"name":{"type":"string","description":"The customer's name (for a clinic, the doctor's name)"},
+"business_name":{"type":"string","description":"The optical shop name or the clinic name"},
+"address":{"type":"string","description":"Town or city of the clinic. Required for clinic; empty for optical."}},
+"required":["product","name","business_name","address"]}}}]`)
 
 // Turn is one message of conversation history. Role is "user" or "assistant".
 type Turn struct {
@@ -62,13 +91,14 @@ type Usage struct {
 	Prompt, Cached, Completion int
 }
 
-// Reply returns the assistant's next message for the given history (oldest first).
+// Reply returns the assistant's next step for the given history (oldest first): a message, or,
+// when the model calls register_trial, the details to register.
 // lang is "en", "si" or "" (match the customer's language).
 // product is "optical", "channeling", "clinic" or "" (unknown: the model asks).
 // A failing ModelSI (outage, empty reply) falls back to Model so the customer still gets an answer.
-func (c *Client) Reply(ctx context.Context, history []Turn, lang, product string) (string, Usage, error) {
+func (c *Client) Reply(ctx context.Context, history []Turn, lang, product string) (Answer, Usage, error) {
 	if c == nil || c.APIKey == "" {
-		return "", Usage{}, errors.New("openai: no api key")
+		return Answer{}, Usage{}, errors.New("openai: no api key")
 	}
 	model := c.modelFor(lang)
 	out, u, err := c.reply(ctx, history, lang, product, model)
@@ -78,7 +108,19 @@ func (c *Client) Reply(ctx context.Context, history []Turn, lang, product string
 	return out, u, err
 }
 
-func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model string) (string, Usage, error) {
+// offersRegister: the tool is offered for a trial product, or while the product is still unknown
+// (the model then works it out first). Never for Channeling Center, which has no trial.
+func (c *Client) offersRegister(product string) bool {
+	if c.CanRegister == nil {
+		return false
+	}
+	if product == "" {
+		return c.CanRegister("optical") || c.CanRegister("clinic")
+	}
+	return c.CanRegister(product)
+}
+
+func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model string) (Answer, Usage, error) {
 	var u Usage
 	sys := basePrompt
 	if k := c.knowledge(lang, product); k != "" {
@@ -94,18 +136,22 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 	// The language and product rules go last so the long shared prefix above stays cacheable.
 	msgs := append([]Turn{{Role: "system", Text: sys + "\n\n" + rule}}, history...)
 
-	buf, _ := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"model":                 model,
 		"messages":              msgs,
 		"max_completion_tokens": maxReplyTokens,
-	})
+	}
+	if c.offersRegister(product) {
+		payload["tools"] = registerTool
+	}
+	buf, _ := json.Marshal(payload)
 	base := c.BaseURL
 	if base == "" {
 		base = "https://api.openai.com"
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/chat/completions", bytes.NewReader(buf))
 	if err != nil {
-		return "", u, err
+		return Answer{}, u, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.APIKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -116,7 +162,7 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 	}
 	res, err := hc.Do(req)
 	if err != nil {
-		return "", u, err
+		return Answer{}, u, err
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -124,7 +170,13 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 	var parsed struct {
 		Choices []struct {
 			Message struct {
-				Content string `json:"content"`
+				Content   string `json:"content"`
+				ToolCalls []struct {
+					Function struct {
+						Name      string `json:"name"`
+						Arguments string `json:"arguments"`
+					} `json:"function"`
+				} `json:"tool_calls"`
 			} `json:"message"`
 		} `json:"choices"`
 		Usage struct {
@@ -145,16 +197,27 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 		if parsed.Error != nil {
 			msg = parsed.Error.Message
 		}
-		return "", u, fmt.Errorf("openai %d: %s", res.StatusCode, msg)
+		return Answer{}, u, fmt.Errorf("openai %d: %s", res.StatusCode, msg)
 	}
 	if len(parsed.Choices) == 0 {
-		return "", u, errors.New("openai: empty response")
+		return Answer{}, u, errors.New("openai: empty response")
 	}
-	out := strings.TrimSpace(parsed.Choices[0].Message.Content)
+	m := parsed.Choices[0].Message
+	for _, tc := range m.ToolCalls {
+		if tc.Function.Name != "register_trial" {
+			continue
+		}
+		var r Registration
+		if err := json.Unmarshal([]byte(tc.Function.Arguments), &r); err != nil {
+			return Answer{}, u, fmt.Errorf("openai: bad register_trial arguments: %w", err)
+		}
+		return Answer{Register: &r}, u, nil
+	}
+	out := strings.TrimSpace(m.Content)
 	if out == "" {
-		return "", u, errors.New("openai: empty reply")
+		return Answer{}, u, errors.New("openai: empty reply")
 	}
-	return out, u, nil
+	return Answer{Text: out}, u, nil
 }
 
 func (c *Client) modelFor(lang string) string {

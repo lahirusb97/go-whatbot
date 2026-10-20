@@ -11,6 +11,7 @@ import (
 	"whatsapp-api/internal/ai"
 	"whatsapp-api/internal/config"
 	"whatsapp-api/internal/hub"
+	"whatsapp-api/internal/provision"
 	"whatsapp-api/internal/store"
 	"whatsapp-api/internal/wa"
 )
@@ -23,6 +24,8 @@ type Deps struct {
 	Hub   *hub.Hub
 	WA    *wa.Client
 	AI    *ai.Client
+	// Provision registers trial accounts in the product apps; nil means trials use the registration link.
+	Provision *provision.Client
 }
 
 // NewRouter is the ONE place that registers every route.

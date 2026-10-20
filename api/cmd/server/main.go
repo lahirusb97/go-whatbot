@@ -16,6 +16,7 @@ import (
 	"whatsapp-api/internal/config"
 	apphttp "whatsapp-api/internal/http"
 	"whatsapp-api/internal/hub"
+	"whatsapp-api/internal/provision"
 	"whatsapp-api/internal/store"
 	"whatsapp-api/internal/wa"
 )
@@ -59,10 +60,16 @@ func main() {
 		log.Warn("ADMIN_EMAIL / ADMIN_PASSWORD not set: no one can sign in unless a user already exists")
 	}
 
+	prov := &provision.Client{
+		Optical: provision.Target{URL: cfg.OpticalProvisionURL, Key: cfg.OpticalProvisionKey},
+		Clinic:  provision.Target{URL: cfg.ClinicProvisionURL, Key: cfg.ClinicProvisionKey},
+	}
 	deps := apphttp.Deps{
 		Cfg: cfg, Log: log, Store: st, Hub: hub.New(),
-		AI: &ai.Client{APIKey: cfg.OpenAIKey, Model: cfg.OpenAIModel, ModelSI: cfg.OpenAIModelSI, KnowledgeDir: cfg.KnowledgeDir},
-		WA: &wa.Client{Version: cfg.WAAPIVersion, PhoneNumberID: cfg.WAPhoneNumberID, Token: cfg.WAAccessToken},
+		AI: &ai.Client{APIKey: cfg.OpenAIKey, Model: cfg.OpenAIModel, ModelSI: cfg.OpenAIModelSI, KnowledgeDir: cfg.KnowledgeDir,
+			CanRegister: prov.Enabled},
+		WA:        &wa.Client{Version: cfg.WAAPIVersion, PhoneNumberID: cfg.WAPhoneNumberID, Token: cfg.WAAccessToken},
+		Provision: prov,
 	}
 
 	srv := &http.Server{

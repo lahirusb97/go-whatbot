@@ -18,6 +18,12 @@ type Config struct {
 	AIMode          string
 	AdminEmail      string
 	AdminPassword   string
+	// Trial registration from the chat: each product app's provisioning endpoint and its key.
+	// A product with no key keeps sending its registration link instead.
+	OpticalProvisionURL string
+	OpticalProvisionKey string
+	ClinicProvisionURL  string
+	ClinicProvisionKey  string
 }
 
 func Load() Config {
@@ -37,6 +43,11 @@ func Load() Config {
 		AIMode:          get("AI_MODE", "suggest"),
 		AdminEmail:      get("ADMIN_EMAIL", ""),
 		AdminPassword:   get("ADMIN_PASSWORD", ""),
+
+		OpticalProvisionURL: get("OPTICAL_PROVISION_URL", "https://app.eyevixa.com/api/provision"),
+		OpticalProvisionKey: get("OPTICAL_PROVISION_KEY", ""),
+		ClinicProvisionURL:  get("CLINIC_PROVISION_URL", "https://myclinic.eyevixa.com/api/provision"),
+		ClinicProvisionKey:  get("CLINIC_PROVISION_KEY", ""),
 	}
 }
 

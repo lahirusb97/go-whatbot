@@ -164,11 +164,18 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 	if len(history) == 0 {
 		return
 	}
-	reply, usage, err := d.AI.Reply(ctx, history, lang, product)
+	ans, usage, err := d.AI.Reply(ctx, history, lang, product)
 	if err != nil {
 		d.Log.Error("auto-reply: openai", "conversation", convID, "err", err)
 		return
 	}
+	if ans.Register != nil {
+		d.registerTrial(ctx, conv, lang, product, *ans.Register)
+		d.Log.Info("auto-reply: register_trial", "conversation", convID, "lang", lang, "product", product,
+			"promptTokens", usage.Prompt, "cachedTokens", usage.Cached, "replyTokens", usage.Completion)
+		return
+	}
+	reply := ans.Text
 	if len(reply) > 4096 {
 		reply = reply[:4096]
 	}

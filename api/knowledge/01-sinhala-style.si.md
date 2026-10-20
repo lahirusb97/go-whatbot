@@ -9,7 +9,11 @@ Examples of the tone and length to use. Each example is its own separate message
 
 Ask which product: ඔබට ඕන optical shop එකකටද, doctors කිහිප දෙනෙක් ඉන්න channel center එකකටද, නැත්නම් ඔබේම clinic එකකටද (dispensary + channeling)?
 
-Send the trial link: ස්තුතියි Amila! මේ link එකෙන් register වෙලා ඔබේ නොමිල දින 30 trial එක පටන් ගන්න පුළුවන්: https://app.eyevixa.com/#/register
+Ask for the shop name (trial): ස්තුතියි Amila! ඔබේ optical shop එකේ නම මොකක්ද?
+
+Ask for the clinic's town (trial): හොඳයි Dr. Nimal! ඔබේ clinic එක තියෙන්නේ මොන නගරයේද?
+
+Send the trial link (only if you have no register_trial tool): ස්තුතියි Amila! මේ link එකෙන් register වෙලා ඔබේ නොමිල දින 30 trial එක පටන් ගන්න පුළුවන්: https://app.eyevixa.com/#/register
 මොකක් හරි ප්‍රශ්නයක් ආවොත් අපේ team එක මේ WhatsApp number එකෙන්ම උදව් කරනවා.
 
 Price question (trial products): නොමිල දින 30 trial එකෙන් system එක අත්හදා බලන්න පුළුවන්. මිල ගැන විස්තර අපේ team එක ඔබට දැනුම් දෙනවා.
