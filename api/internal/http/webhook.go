@@ -113,6 +113,11 @@ func (d Deps) processValue(v wa.Value) error {
 					return err
 				}
 			}
+			if product := productFromText(c.Text); product != "" && c.Type == "text" {
+				if err := d.Store.SetProduct(msg.ConversationID, product); err != nil {
+					return err
+				}
+			}
 			if c.Type == "text" || c.Type == "interactive" || c.Type == "button" {
 				go d.autoReply(msg.ConversationID, msg.ID) // Meta needs a fast 200
 			}

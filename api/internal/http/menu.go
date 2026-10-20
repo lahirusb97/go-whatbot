@@ -19,8 +19,10 @@ const (
 
 // menuText holds the fixed (no OpenAI call) wording of the menu flow, per language.
 type menuText struct {
-	menu, info, infoFollowUp, trialStart string
-	trialBtn, infoBtn, restartBtn        string
+	menu, infoFollowUp, trialStart string
+	trialBtn, infoBtn, restartBtn  string
+	// info describes the software, keyed by product; "" is for a customer whose product is unknown.
+	info map[string]string
 }
 
 var menus = map[string]menuText{
@@ -29,13 +31,24 @@ var menus = map[string]menuText{
 		trialBtn:   "Free 30-day trial",
 		infoBtn:    "Software info",
 		restartBtn: "Change language",
-		info: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
-			"• Patient records\n" +
-			"• Vision (eye test) management\n" +
-			"• Order management: frames, stock lenses and external lenses\n" +
-			"• Inventory management for all of them\n" +
-			"• Order creation and tracking\n" +
-			"• Revenue collection and advance payments",
+		info: map[string]string{
+			productOptical: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
+				"• Patient records\n" +
+				"• Vision (eye test) management\n" +
+				"• Order management: frames, stock lenses and external lenses\n" +
+				"• Inventory management for all of them\n" +
+				"• Order creation and tracking\n" +
+				"• Revenue collection and advance payments",
+			productChanneling: "Our *Channeling Center* software is cloud software for channel centers with several doctors: " +
+				"one system to manage the center's doctors and their channeling.",
+			productClinic: "Our *Personal Doctor Clinic* software is cloud software for a doctor's own clinic. One system for:\n" +
+				"• Your dispensary\n" +
+				"• Your personal channeling",
+			"": "*Eyevixa* makes cloud software for:\n" +
+				"• Optical shops and eye clinics\n" +
+				"• Channel centers with several doctors\n" +
+				"• Doctors' own clinics: dispensary and personal channeling",
+		},
 		infoFollowUp: "Would you like to try it? You can activate a free 30-day trial.",
 		trialStart:   "Wonderful! 🎉 Let's get your free 30-day trial started. What is your name?",
 	},
@@ -44,13 +57,24 @@ var menus = map[string]menuText{
 		trialBtn:   "නොමිල දින 30 trial",
 		infoBtn:    "Software විස්තර",
 		restartBtn: "භාෂාව වෙනස් කරන්න",
-		info: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
-			"• Patient records\n" +
-			"• Vision (eye test) management\n" +
-			"• Order management: frames, stock lenses සහ external lenses\n" +
-			"• ඒ ඔක්කොම සඳහා Inventory management\n" +
-			"• Orders හදලා track කරන්න\n" +
-			"• Revenue එක collect කිරීම සහ advance payments",
+		info: map[string]string{
+			productOptical: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
+				"• Patient records\n" +
+				"• Vision (eye test) management\n" +
+				"• Order management: frames, stock lenses සහ external lenses\n" +
+				"• ඒ ඔක්කොම සඳහා Inventory management\n" +
+				"• Orders හදලා track කරන්න\n" +
+				"• Revenue එක collect කිරීම සහ advance payments",
+			productChanneling: "අපේ *Channeling Center* software එක doctors කිහිප දෙනෙක් ඉන්න channel centers සඳහා හදපු cloud software එකක්. " +
+				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling එකම system එකකින් manage කරන්න පුළුවන්.",
+			productClinic: "අපේ *Personal Doctor Clinic* software එක doctor කෙනෙක්ගේම clinic එකට හදපු cloud software එකක්. එකම system එකකින්:\n" +
+				"• ඔබේ dispensary එක\n" +
+				"• ඔබේ personal channeling",
+			"": "*Eyevixa* මේවා සඳහා cloud software හදනවා:\n" +
+				"• Optical shops සහ eye clinics\n" +
+				"• doctors කිහිප දෙනෙක් ඉන්න channel centers\n" +
+				"• doctors ලගේම clinics: dispensary සහ personal channeling",
+		},
 		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 30ක trial එකක් activate කරගන්න පුළුවන්.",
 		trialStart:   "නියමයි! 🎉 ඔබේ නොමිල දින 30 trial එක පටන් ගමු. ඔබේ නම කියන්න පුළුවන්ද?",
 	},
@@ -104,10 +128,14 @@ func (d Deps) sendMenu(ctx context.Context, conv store.Conversation, lang string
 	})
 }
 
-// sendInfo describes the software, then offers the trial again.
-func (d Deps) sendInfo(ctx context.Context, conv store.Conversation, lang string) {
+// sendInfo describes the product the customer asked about (or all of them), then offers the trial again.
+func (d Deps) sendInfo(ctx context.Context, conv store.Conversation, lang, product string) {
 	m := menuFor(lang)
-	if _, err := d.deliverText(ctx, conv, m.info); err != nil {
+	info, ok := m.info[product]
+	if !ok {
+		info = m.info[""]
+	}
+	if _, err := d.deliverText(ctx, conv, info); err != nil {
 		d.Log.Error("auto-reply: send info", "conversation", conv.ID, "err", err)
 		return
 	}

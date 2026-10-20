@@ -126,7 +126,7 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 		t.Fatalf("expected info + trial button, wa=%d", waCalls.Load())
 	}
 	msgs, _ = st.ListMessages(1, 0, 20)
-	if got := bodyText(msgs[len(msgs)-2]); got != menus["si"].info {
+	if got := bodyText(msgs[len(msgs)-2]); got != menus["si"].info[""] {
 		t.Fatalf("info text = %q", got)
 	}
 	if m := msgs[len(msgs)-1]; m.Type != "interactive" || bodyText(m) != menus["si"].infoFollowUp {
@@ -317,5 +317,51 @@ func TestAutoReplySkippedWhenWindowClosedOrNotAuto(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if oaiCalls.Load() != 0 || waCalls.Load() != 0 {
 		t.Fatalf("AI_MODE=suggest must not auto-send: openai=%d wa=%d", oaiCalls.Load(), waCalls.Load())
+	}
+}
+
+func TestProductFromText(t *testing.T) {
+	for text, want := range map[string]string{
+		"Hello! Can I get more info on this channeling software?": productChanneling,
+		"Hi, I want the dispensary management system":             productClinic,
+		"Can I get more info on personal channeling?":             productClinic,
+		"Can I get more info on the optical software?":            productOptical,
+		"price?": "",
+	} {
+		if got := productFromText(text); got != want {
+			t.Errorf("productFromText(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
+
+func TestAdMessageSetsProduct(t *testing.T) {
+	srv, st, _, waCalls := autoReplyServer(t, "auto")
+	// The ad's pre-filled message names the product; it drives the info text and the model's rule.
+	// Each step is stamped when sent: a timestamp older than our last reply looks like a late
+	// redelivery and is skipped.
+	for i, step := range []func(ts int64) []byte{
+		func(ts int64) []byte {
+			return textInbound(ts, "wamid.AD1", "Hello! Can I get more info on this channeling software?") // 1: language buttons
+		},
+		func(ts int64) []byte { return buttonReply(ts, "lang_en", "English") },                // 2: menu
+		func(ts int64) []byte { return buttonReply(ts, menuButtonInfo, menus["en"].infoBtn) }, // 3, 4: info + trial button
+		func(ts int64) []byte { return textInbound(ts, "wamid.AD2", "How much is it?") },      // 5: AI reply
+	} {
+		body := step(time.Now().Unix())
+		post(t, srv.URL+"/webhook", body, sign(body))
+		want := []int32{1, 2, 4, 5}[i]
+		if !waitFor(func() bool { return waCalls.Load() == want }) {
+			t.Fatalf("step %d: wa=%d, want %d", i, waCalls.Load(), want)
+		}
+	}
+	if p, _ := st.Product(1); p != productChanneling {
+		t.Fatalf("product = %q", p)
+	}
+	msgs, _ := st.ListMessages(1, 0, 20)
+	if !strings.Contains(bodyText(msgs[len(msgs)-4]), "channeling") {
+		t.Fatalf("info should describe channeling, got %q", bodyText(msgs[len(msgs)-4]))
+	}
+	if b, _ := lastOpenAIBody.Load().(string); !strings.Contains(b, "Product: Channeling Center") {
+		t.Fatalf("model should get the channeling rule: %s", b)
 	}
 }

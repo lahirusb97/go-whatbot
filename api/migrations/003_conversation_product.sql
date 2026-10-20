@@ -1,0 +1,1 @@
+ALTER TABLE conversation_prefs ADD COLUMN IF NOT EXISTS product TEXT NOT NULL DEFAULT '';

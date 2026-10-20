@@ -17,14 +17,30 @@ func TestKnowledgeSinhalaFilesOnlyForSinhala(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "01-style.si.md"), []byte("SINHALA-GUIDE"), 0o644)
 	c := &Client{KnowledgeDir: dir}
 
-	if k := c.knowledge("en"); !strings.Contains(k, "MAIN") || strings.Contains(k, "SINHALA-GUIDE") {
+	if k := c.knowledge("en", ""); !strings.Contains(k, "MAIN") || strings.Contains(k, "SINHALA-GUIDE") {
 		t.Fatalf("english knowledge = %q", k)
 	}
-	if k := c.knowledge(""); strings.Contains(k, "SINHALA-GUIDE") {
+	if k := c.knowledge("", ""); strings.Contains(k, "SINHALA-GUIDE") {
 		t.Fatalf("unknown-language knowledge must skip sinhala files: %q", k)
 	}
-	if k := c.knowledge("si"); !strings.Contains(k, "MAIN") || !strings.Contains(k, "SINHALA-GUIDE") {
+	if k := c.knowledge("si", ""); !strings.Contains(k, "MAIN") || !strings.Contains(k, "SINHALA-GUIDE") {
 		t.Fatalf("sinhala knowledge = %q", k)
+	}
+}
+
+func TestKnowledgeOnlyKnownProduct(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "products"), 0o755)
+	os.WriteFile(filepath.Join(dir, "00-main.md"), []byte("MAIN"), 0o644)
+	os.WriteFile(filepath.Join(dir, "products", "optical.md"), []byte("OPTICAL"), 0o644)
+	os.WriteFile(filepath.Join(dir, "products", "channeling.md"), []byte("CHANNELING"), 0o644)
+	c := &Client{KnowledgeDir: dir}
+
+	if k := c.knowledge("en", "channeling"); !strings.Contains(k, "MAIN") || !strings.Contains(k, "CHANNELING") || strings.Contains(k, "OPTICAL") {
+		t.Fatalf("channeling knowledge = %q", k)
+	}
+	if k := c.knowledge("en", ""); !strings.Contains(k, "OPTICAL") || !strings.Contains(k, "CHANNELING") {
+		t.Fatalf("unknown product should get every product file: %q", k)
 	}
 }
 
@@ -38,7 +54,7 @@ func TestReplyUsesSinhalaModelAndRule(t *testing.T) {
 	defer srv.Close()
 	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "small", ModelSI: "big"}
 
-	_, u, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "si")
+	_, u, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "si", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +65,7 @@ func TestReplyUsesSinhalaModelAndRule(t *testing.T) {
 		t.Fatalf("usage = %+v", u)
 	}
 
-	c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en")
+	c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", "")
 	if !strings.Contains(got, `"model":"small"`) {
 		t.Fatalf("english chat should use Model: %s", got)
 	}
@@ -68,7 +84,7 @@ func TestSinhalaModelFailureFallsBack(t *testing.T) {
 	defer srv.Close()
 	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "small", ModelSI: "big"}
 
-	out, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "si")
+	out, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "si", "")
 	if err != nil || out != "from small" {
 		t.Fatalf("want fallback reply, got %q, %v", out, err)
 	}

@@ -137,6 +137,11 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		d.askLanguage(ctx, conv)
 		return
 	}
+	product, err := d.Store.Product(convID)
+	if err != nil {
+		d.Log.Error("auto-reply: load product", "conversation", convID, "err", err)
+		return
+	}
 
 	// Fixed menu flow: language chosen -> menu; menu button -> info or trial. No OpenAI call.
 	if last.Type == "text" || last.Type == "interactive" || last.Type == "button" {
@@ -146,7 +151,7 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 			d.sendMenu(ctx, conv, lang)
 			return
 		case menuAction(text) == "info":
-			d.sendInfo(ctx, conv, lang)
+			d.sendInfo(ctx, conv, lang, product)
 			return
 		case menuAction(text) == "trial":
 			d.startTrial(ctx, conv, lang)
@@ -159,7 +164,7 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 	if len(history) == 0 {
 		return
 	}
-	reply, usage, err := d.AI.Reply(ctx, history, lang)
+	reply, usage, err := d.AI.Reply(ctx, history, lang, product)
 	if err != nil {
 		d.Log.Error("auto-reply: openai", "conversation", convID, "err", err)
 		return
@@ -178,7 +183,7 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		d.Log.Error("auto-reply: send", "conversation", convID, "err", err)
 		return
 	}
-	d.Log.Info("auto-reply: sent", "conversation", convID, "lang", lang,
+	d.Log.Info("auto-reply: sent", "conversation", convID, "lang", lang, "product", product,
 		"promptTokens", usage.Prompt, "cachedTokens", usage.Cached, "replyTokens", usage.Completion)
 }
 

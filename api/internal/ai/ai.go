@@ -35,6 +35,13 @@ var languageRule = map[string]string{
 	"si": "Reply in Sinhala script (the customer's chosen language; follow the Sinhala style guide), even if their message is just \"Hi\". Switch to English only if the customer writes a full English sentence.",
 }
 
+// productRule tells the model which product the customer asked about (from the ad's first message).
+var productRule = map[string]string{
+	"optical":    `The customer asked about the optical software: talk about "Product: Optical" unless they ask about another product.`,
+	"channeling": `The customer asked about the channeling software: talk about "Product: Channeling Center" unless they ask about another product.`,
+	"clinic":     `The customer asked about the clinic software: talk about "Product: Personal Doctor Clinic" unless they ask about another product.`,
+}
+
 type Client struct {
 	BaseURL      string // defaults to https://api.openai.com
 	APIKey       string
@@ -57,30 +64,34 @@ type Usage struct {
 
 // Reply returns the assistant's next message for the given history (oldest first).
 // lang is "en", "si" or "" (match the customer's language).
+// product is "optical", "channeling", "clinic" or "" (unknown: the model asks).
 // A failing ModelSI (outage, empty reply) falls back to Model so the customer still gets an answer.
-func (c *Client) Reply(ctx context.Context, history []Turn, lang string) (string, Usage, error) {
+func (c *Client) Reply(ctx context.Context, history []Turn, lang, product string) (string, Usage, error) {
 	if c == nil || c.APIKey == "" {
 		return "", Usage{}, errors.New("openai: no api key")
 	}
 	model := c.modelFor(lang)
-	out, u, err := c.reply(ctx, history, lang, model)
+	out, u, err := c.reply(ctx, history, lang, product, model)
 	if err != nil && model != c.Model {
-		out, u, err = c.reply(ctx, history, lang, c.Model)
+		out, u, err = c.reply(ctx, history, lang, product, c.Model)
 	}
 	return out, u, err
 }
 
-func (c *Client) reply(ctx context.Context, history []Turn, lang, model string) (string, Usage, error) {
+func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model string) (string, Usage, error) {
 	var u Usage
 	sys := basePrompt
-	if k := c.knowledge(lang); k != "" {
+	if k := c.knowledge(lang, product); k != "" {
 		sys += "\n\n" + k
 	}
 	rule, ok := languageRule[lang]
 	if !ok {
 		rule = "Reply in the language the customer writes in (English or Sinhala)."
 	}
-	// The language rule goes last so the long shared prefix above stays cacheable.
+	if r, ok := productRule[product]; ok {
+		rule += "\n" + r
+	}
+	// The language and product rules go last so the long shared prefix above stays cacheable.
 	msgs := append([]Turn{{Role: "system", Text: sys + "\n\n" + rule}}, history...)
 
 	buf, _ := json.Marshal(map[string]any{
@@ -155,15 +166,22 @@ func (c *Client) modelFor(lang string) string {
 
 // knowledge concatenates every .md and .txt file under KnowledgeDir, up to maxKnowledgeBytes.
 // Files named like "*.si.md" are only included for Sinhala chats, so English chats don't pay for them.
-func (c *Client) knowledge(lang string) string {
+// Files under "products/" are named after their product ("channeling.md"); once the product is
+// known only its file is included, so the model can't mix up features between products.
+func (c *Client) knowledge(lang, product string) string {
 	if c.KnowledgeDir == "" {
 		return ""
 	}
+	productsDir := filepath.Join(c.KnowledgeDir, "products")
 	var files []string
 	_ = filepath.WalkDir(c.KnowledgeDir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			if ext := strings.ToLower(filepath.Ext(p)); ext == ".md" || ext == ".txt" {
-				if strings.Contains(strings.ToLower(filepath.Base(p)), ".si.") && lang != "si" {
+				base := strings.ToLower(filepath.Base(p))
+				if strings.Contains(base, ".si.") && lang != "si" {
+					return nil
+				}
+				if product != "" && filepath.Dir(p) == productsDir && !strings.HasPrefix(base, product+".") {
 					return nil
 				}
 				files = append(files, p)
