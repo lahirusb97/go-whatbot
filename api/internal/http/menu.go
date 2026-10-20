@@ -21,6 +21,8 @@ const (
 type menuText struct {
 	menu, infoFollowUp, trialStart string
 	trialBtn, infoBtn, restartBtn  string
+	// Channeling Center has no trial: its customers book a demo instead.
+	demoBtn, demoFollowUp, demoStart string
 	// info describes the software, keyed by product; "" is for a customer whose product is unknown.
 	info map[string]string
 }
@@ -39,8 +41,10 @@ var menus = map[string]menuText{
 				"• Inventory management for all of them\n" +
 				"• Order creation and tracking\n" +
 				"• Revenue collection and advance payments",
-			productChanneling: "Our *Channeling Center* software is cloud software for channel centers with several doctors: " +
-				"one system to manage the center's doctors and their channeling.",
+			productChanneling: "Our *Channeling Center* software is for channel centers with several doctors: " +
+				"one system to manage the center's doctors and their channeling.\n" +
+				"• Price: *Rs. 40,000* one-time\n" +
+				"• Or installments: *Rs. 10,000 a month for 4 months*",
 			productClinic: "Our *Personal Doctor Clinic* software is cloud software for a doctor's own clinic. One system for:\n" +
 				"• Your dispensary\n" +
 				"• Your personal channeling",
@@ -51,6 +55,9 @@ var menus = map[string]menuText{
 		},
 		infoFollowUp: "Would you like to try it? You can activate a free 30-day trial.",
 		trialStart:   "Wonderful! 🎉 Let's get your free 30-day trial started. What is your name?",
+		demoBtn:      "Book a demo",
+		demoFollowUp: "Would you like to see it in action? Our team can give you a demo.",
+		demoStart:    "Wonderful! 🎉 Let's arrange your demo. What is your name?",
 	},
 	"si": {
 		menu:       "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
@@ -65,8 +72,10 @@ var menus = map[string]menuText{
 				"• ඒ ඔක්කොම සඳහා Inventory management\n" +
 				"• Orders හදලා track කරන්න\n" +
 				"• Revenue එක collect කිරීම සහ advance payments",
-			productChanneling: "අපේ *Channeling Center* software එක doctors කිහිප දෙනෙක් ඉන්න channel centers සඳහා හදපු cloud software එකක්. " +
-				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling එකම system එකකින් manage කරන්න පුළුවන්.",
+			productChanneling: "අපේ *Channeling Center* software එක doctors කිහිප දෙනෙක් ඉන්න channel centers සඳහා හදපු software එකක්. " +
+				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling එකම system එකකින් manage කරන්න පුළුවන්.\n" +
+				"• මිල: *රු. 40,000* (එක පාරක් ගෙව්වම ඇති)\n" +
+				"• නැත්නම් installment: *මාසෙට රු. 10,000 බැගින් මාස 4ක්*",
 			productClinic: "අපේ *Personal Doctor Clinic* software එක doctor කෙනෙක්ගේම clinic එකට හදපු cloud software එකක්. එකම system එකකින්:\n" +
 				"• ඔබේ dispensary එක\n" +
 				"• ඔබේ personal channeling",
@@ -77,6 +86,9 @@ var menus = map[string]menuText{
 		},
 		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 30ක trial එකක් activate කරගන්න පුළුවන්.",
 		trialStart:   "නියමයි! 🎉 ඔබේ නොමිල දින 30 trial එක පටන් ගමු. ඔබේ නම කියන්න පුළුවන්ද?",
+		demoBtn:      "Demo එකක් ගන්න",
+		demoFollowUp: "System එක වැඩ කරන හැටි බලන්න කැමතිද? අපේ team එක ඔබට demo එකක් පෙන්නනවා.",
+		demoStart:    "නියමයි! 🎉 ඔබේ demo එක arrange කරමු. ඔබේ නම කියන්න පුළුවන්ද?",
 	},
 }
 
@@ -87,14 +99,23 @@ func menuFor(lang string) menuText {
 	return menus["en"]
 }
 
+// next returns the product's next-step button, the line offering it, and its first question:
+// a demo for Channeling Center (it has no trial), the free trial for everything else.
+func (m menuText) next(product string) (btn, followUp, start string) {
+	if product == productChanneling {
+		return m.demoBtn, m.demoFollowUp, m.demoStart
+	}
+	return m.trialBtn, m.infoFollowUp, m.trialStart
+}
+
 // menuAction recognises the tapped menu button (or a short typed equivalent):
-// "trial", "info" or "".
+// "trial" (the next step: trial or demo), "info" or "".
 func menuAction(text string) string {
 	t := strings.ToLower(strings.TrimSpace(text))
 	if t == "" || len(strings.Fields(t)) > 4 {
 		return ""
 	}
-	if strings.Contains(t, "trial") {
+	if strings.Contains(t, "trial") || strings.Contains(t, "demo") {
 		return "trial"
 	}
 	if strings.Contains(t, "info") || strings.Contains(t, "විස්තර") {
@@ -118,17 +139,18 @@ func (d Deps) sendButtons(ctx context.Context, conv store.Conversation, text str
 	d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: conv.ID})
 }
 
-// sendMenu offers the free trial and the software information.
-func (d Deps) sendMenu(ctx context.Context, conv store.Conversation, lang string) {
+// sendMenu offers the next step (free trial or demo) and the software information.
+func (d Deps) sendMenu(ctx context.Context, conv store.Conversation, lang, product string) {
 	m := menuFor(lang)
+	btn, _, _ := m.next(product)
 	d.sendButtons(ctx, conv, m.menu, []wa.Button{
-		{ID: menuButtonTrial, Title: m.trialBtn},
+		{ID: menuButtonTrial, Title: btn},
 		{ID: menuButtonInfo, Title: m.infoBtn},
 		{ID: menuButtonRestart, Title: m.restartBtn},
 	})
 }
 
-// sendInfo describes the product the customer asked about (or all of them), then offers the trial again.
+// sendInfo describes the product the customer asked about (or all of them), then offers the next step again.
 func (d Deps) sendInfo(ctx context.Context, conv store.Conversation, lang, product string) {
 	m := menuFor(lang)
 	info, ok := m.info[product]
@@ -139,15 +161,18 @@ func (d Deps) sendInfo(ctx context.Context, conv store.Conversation, lang, produ
 		d.Log.Error("auto-reply: send info", "conversation", conv.ID, "err", err)
 		return
 	}
-	d.sendButtons(ctx, conv, m.infoFollowUp, []wa.Button{
-		{ID: menuButtonTrial, Title: m.trialBtn},
+	btn, followUp, _ := m.next(product)
+	d.sendButtons(ctx, conv, followUp, []wa.Button{
+		{ID: menuButtonTrial, Title: btn},
 		{ID: menuButtonRestart, Title: m.restartBtn},
 	})
 }
 
-// startTrial asks for the customer's name; the model collects the rest (see the knowledge file).
-func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang string) {
-	if _, err := d.deliverText(ctx, conv, menuFor(lang).trialStart); err != nil {
+// startTrial asks for the customer's name to start the trial or book the demo;
+// the model collects the rest (see the product's knowledge file).
+func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang, product string) {
+	_, _, start := menuFor(lang).next(product)
+	if _, err := d.deliverText(ctx, conv, start); err != nil {
 		d.Log.Error("auto-reply: start trial", "conversation", conv.ID, "err", err)
 	}
 }

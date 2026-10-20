@@ -1,7 +1,10 @@
 # Product: Optical (Eyevixa optical management software)
 
-For: optical shops and eye clinics.
-Registration link (free 30-day trial): https://app.eyevixa.com/#/register
+For: optical shops and eye clinics. Cloud (SaaS) software.
+
+Next step: free 30-day trial. After their name, send the registration link and say they can register there to start the free 30-day trial; if they get stuck, our team will help on this WhatsApp number.
+Registration link: https://app.eyevixa.com/#/register
+Price: not listed: say the trial is free and the team will share pricing.
 
 Confirmed features:
 • Patient records

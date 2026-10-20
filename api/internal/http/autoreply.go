@@ -143,18 +143,18 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		return
 	}
 
-	// Fixed menu flow: language chosen -> menu; menu button -> info or trial. No OpenAI call.
+	// Fixed menu flow: language chosen -> menu; menu button -> info or trial/demo. No OpenAI call.
 	if last.Type == "text" || last.Type == "interactive" || last.Type == "button" {
 		text := bodyText(last)
 		switch {
 		case languageFromText(text) != "":
-			d.sendMenu(ctx, conv, lang)
+			d.sendMenu(ctx, conv, lang, product)
 			return
 		case menuAction(text) == "info":
 			d.sendInfo(ctx, conv, lang, product)
 			return
 		case menuAction(text) == "trial":
-			d.startTrial(ctx, conv, lang)
+			d.startTrial(ctx, conv, lang, product)
 			return
 		}
 	}

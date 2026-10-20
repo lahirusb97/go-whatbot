@@ -187,6 +187,7 @@ func TestRestartForgetsEarlierChat(t *testing.T) {
 func TestMenuAction(t *testing.T) {
 	for in, want := range map[string]string{
 		"Free 30-day trial": "trial", "නොමිල දින 30 trial": "trial", "trial": "trial",
+		"Book a demo": "trial", "Demo එකක් ගන්න": "trial",
 		"Software info": "info", "Software විස්තර": "info", "info": "info",
 		"hi": "", "": "", "can I see what is in the free trial please": "",
 	} {
@@ -360,6 +361,10 @@ func TestAdMessageSetsProduct(t *testing.T) {
 	msgs, _ := st.ListMessages(1, 0, 20)
 	if !strings.Contains(bodyText(msgs[len(msgs)-4]), "channeling") {
 		t.Fatalf("info should describe channeling, got %q", bodyText(msgs[len(msgs)-4]))
+	}
+	// Channeling Center has no trial: the info is followed by the demo offer.
+	if got := bodyText(msgs[len(msgs)-3]); got != menus["en"].demoFollowUp {
+		t.Fatalf("channeling should offer a demo, got %q", got)
 	}
 	if b, _ := lastOpenAIBody.Load().(string); !strings.Contains(b, "Product: Channeling Center") {
 		t.Fatalf("model should get the channeling rule: %s", b)
