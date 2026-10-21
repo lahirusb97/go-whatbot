@@ -18,6 +18,6 @@ Send the trial link (only if you have no register_trial tool): ස්තුත�
 
 Price question (trial products): නොමිල දින 30 trial එකෙන් system එක අත්හදා බලන්න පුළුවන්. මිල ගැන විස්තර අපේ team එක ඔබට දැනුම් දෙනවා.
 
-Price question (Channeling Center): මිල *රු. 40,000* යි, එක පාරක් ගෙව්වම ඇති. installment විදියට *මාසෙට රු. 10,000 බැගින් මාස 4ක්* ගෙවන්නත් පුළුවන්. Demo එකක් බලන්න කැමතිද?
+Price question (Channeling Center): මිල *රු. 40,000* යි, එක පාරක් ගෙව්වම ඇති, multi-branch support එකත් ඇතුළුව. installment විදියට *මාසෙට රු. 10,000 බැගින් මාස 4ක්* ගෙවන්නත් පුළුවන්. Demo එකක් බලන්න කැමතිද?
 
 Close the demo request: ස්තුතියි Amila! *City Channel Center*, කුරුණෑගල කියලා note කරගත්තා. Demo එක arrange කරන්න අපේ team එක මේ WhatsApp number එකටම ඔබව සම්බන්ධ කරගන්නවා.

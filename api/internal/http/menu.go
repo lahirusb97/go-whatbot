@@ -66,7 +66,7 @@ var menus = map[string]menuText{
 		allBtn:          "All products",
 		openList:        "Choose software",
 		opticalDesc:     "Optical shop or eye clinic · free 30-day trial",
-		channelingDesc:  "Center with several doctors · demo",
+		channelingDesc:  "Several doctors & branches · demo",
 		clinicDesc:      "A doctor's own clinic · free 30-day trial",
 		allDesc:         "See every Eyevixa product and its details",
 		channelQuestion: "Is this for a channel center with several doctors, or for your own personal clinic? 👇\nPlease tap one below.",
@@ -82,13 +82,13 @@ var menus = map[string]menuText{
 				"• Order creation and tracking\n" +
 				"• Revenue collection and advance payments",
 			productChanneling: "Our *Channeling Center* software is for channel centers with several doctors: " +
-				"one system to manage the center's doctors and their channeling.\n" +
-				"• Price: *Rs. 40,000* one-time\n" +
+				"one system to manage the center's doctors and their channeling, across multiple doctors and multiple branches.\n" +
+				"• Price: *Rs. 40,000* one-time, including multi-branch support\n" +
 				"• Or installments: *Rs. 10,000 a month for 4 months*",
 			productClinic: "Our *Personal Doctor Clinic* software is cloud software for a doctor's own clinic. One system to manage your own personal channeling.",
 			"": "*Eyevixa* makes cloud software for:\n" +
 				"• Optical shops and eye clinics\n" +
-				"• Channel centers with several doctors\n" +
+				"• Channel centers with several doctors and branches\n" +
 				"• Doctors' own clinics: personal channeling",
 		},
 		infoFollowUp: "Would you like to try it? You can activate a free 30-day trial.",
@@ -111,7 +111,7 @@ var menus = map[string]menuText{
 		allBtn:          "සියලු products",
 		openList:        "Software තෝරන්න",
 		opticalDesc:     "Optical shop / eye clinic · නොමිල දින 30 trial",
-		channelingDesc:  "Doctors කිහිප දෙනෙක් ඉන්න center · demo",
+		channelingDesc:  "Doctors සහ branches කිහිපයක් · demo",
 		clinicDesc:      "Doctor කෙනෙක්ගේම clinic · නොමිල දින 30 trial",
 		allDesc:         "Eyevixa products ඔක්කොමේ විස්තර බලන්න",
 		channelQuestion: "මේක doctors කිහිප දෙනෙක් ඉන්න channel center එකකටද, නැත්නම් ඔබේම personal clinic එකකටද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
@@ -127,13 +127,13 @@ var menus = map[string]menuText{
 				"• Orders හදලා track කරන්න\n" +
 				"• Revenue එක collect කිරීම සහ advance payments",
 			productChanneling: "අපේ *Channeling Center* software එක doctors කිහිප දෙනෙක් ඉන්න channel centers සඳහා හදපු software එකක්. " +
-				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling එකම system එකකින් manage කරන්න පුළුවන්.\n" +
-				"• මිල: *රු. 40,000* (එක පාරක් ගෙව්වම ඇති)\n" +
+				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling, doctors කිහිප දෙනෙක් සහ branches කිහිපයක් තිබුණත් එකම system එකකින් manage කරන්න පුළුවන්.\n" +
+				"• මිල: *රු. 40,000* (එක පාරක් ගෙව්වම ඇති), multi-branch support එකත් ඇතුළුව\n" +
 				"• නැත්නම් installment: *මාසෙට රු. 10,000 බැගින් මාස 4ක්*",
 			productClinic: "අපේ *Personal Doctor Clinic* software එක doctor කෙනෙක්ගේම clinic එකට හදපු cloud software එකක්. ඔබේම personal channeling එක manage කරන්න එකම system එකක්.",
 			"": "*Eyevixa* මේවා සඳහා cloud software හදනවා:\n" +
 				"• Optical shops සහ eye clinics\n" +
-				"• doctors කිහිප දෙනෙක් ඉන්න channel centers\n" +
+				"• doctors කිහිප දෙනෙක් සහ branches කිහිපයක් ඉන්න channel centers\n" +
 				"• doctors ලගේම clinics: personal channeling",
 		},
 		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 30ක trial එකක් activate කරගන්න පුළුවන්.",
