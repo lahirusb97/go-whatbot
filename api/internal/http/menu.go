@@ -19,6 +19,7 @@ const (
 
 // Quick-reply button ids for the "which software?" question (at most three buttons fit).
 const (
+	pickAll        = "pick_all"
 	pickOptical    = "pick_optical"
 	pickChanneling = "pick_channeling"
 	pickClinic     = "pick_clinic"
@@ -35,6 +36,12 @@ type menuText struct {
 	// (WhatsApp limits button titles to 20 characters).
 	productQuestion                      string
 	opticalBtn, channelingBtn, clinicBtn string
+	// The product list: allBtn shows every product's details; *Desc are the one-line row captions.
+	// channelQuestion asks channel center or own clinic (two buttons) when the customer came about "channeling".
+	channelQuestion             string
+	allBtn, openList            string
+	opticalDesc, channelingDesc string
+	clinicDesc, allDesc         string
 	// picked confirms the software the customer chose (before the menu), per product.
 	picked                        map[string]string
 	trialBtn, infoBtn, restartBtn string
@@ -71,13 +78,11 @@ var menus = map[string]menuText{
 				"one system to manage the center's doctors and their channeling.\n" +
 				"• Price: *Rs. 40,000* one-time\n" +
 				"• Or installments: *Rs. 10,000 a month for 4 months*",
-			productClinic: "Our *Personal Doctor Clinic* software is cloud software for a doctor's own clinic. One system for:\n" +
-				"• Your dispensary\n" +
-				"• Your personal channeling",
+			productClinic: "Our *Personal Doctor Clinic* software is cloud software for a doctor's own clinic. One system to manage your own personal channeling.",
 			"": "*Eyevixa* makes cloud software for:\n" +
 				"• Optical shops and eye clinics\n" +
 				"• Channel centers with several doctors\n" +
-				"• Doctors' own clinics: dispensary and personal channeling",
+				"• Doctors' own clinics: personal channeling",
 		},
 		infoFollowUp: "Would you like to try it? You can activate a free 30-day trial.",
 		trialStart:   "Wonderful! 🎉 Let's get your free 30-day trial started. What is your name?",
@@ -111,13 +116,11 @@ var menus = map[string]menuText{
 				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling එකම system එකකින් manage කරන්න පුළුවන්.\n" +
 				"• මිල: *රු. 40,000* (එක පාරක් ගෙව්වම ඇති)\n" +
 				"• නැත්නම් installment: *මාසෙට රු. 10,000 බැගින් මාස 4ක්*",
-			productClinic: "අපේ *Personal Doctor Clinic* software එක doctor කෙනෙක්ගේම clinic එකට හදපු cloud software එකක්. එකම system එකකින්:\n" +
-				"• ඔබේ dispensary එක\n" +
-				"• ඔබේ personal channeling",
+			productClinic: "අපේ *Personal Doctor Clinic* software එක doctor කෙනෙක්ගේම clinic එකට හදපු cloud software එකක්. ඔබේම personal channeling එක manage කරන්න එකම system එකක්.",
 			"": "*Eyevixa* මේවා සඳහා cloud software හදනවා:\n" +
 				"• Optical shops සහ eye clinics\n" +
 				"• doctors කිහිප දෙනෙක් ඉන්න channel centers\n" +
-				"• doctors ලගේම clinics: dispensary සහ personal channeling",
+				"• doctors ලගේම clinics: personal channeling",
 		},
 		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 30ක trial එකක් activate කරගන්න පුළුවන්.",
 		trialStart:   "නියමයි! 🎉 ඔබේ නොමිල දින 30 trial එක පටන් ගමු. ඔබේ නම කියන්න පුළුවන්ද?",
@@ -220,14 +223,61 @@ func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang, pro
 	}
 }
 
-// sendProductPicker asks which software the customer wants, as three tap buttons.
+// sendProductPicker asks which software the customer wants, as a tap list: the three products
+// plus "All products", which shows every product's details (more than the 3 buttons WhatsApp allows).
 func (d Deps) sendProductPicker(ctx context.Context, conv store.Conversation, lang string) {
 	m := menuFor(lang)
-	d.sendButtons(ctx, conv, m.productQuestion, []wa.Button{
-		{ID: pickOptical, Title: m.opticalBtn},
-		{ID: pickChanneling, Title: m.channelingBtn},
-		{ID: pickClinic, Title: m.clinicBtn},
-	})
+	// Came about "channeling": the only real question is channel center or their own clinic.
+	if msgs, err := d.Store.ListMessages(conv.ID, 0, historyMessages); err == nil && cameAboutChanneling(msgs) {
+		d.sendButtons(ctx, conv, m.channelQuestion, []wa.Button{
+			{ID: pickChanneling, Title: m.channelingBtn},
+			{ID: pickClinic, Title: m.clinicBtn},
+		})
+		return
+	}
+	rows := []wa.Row{
+		{ID: pickOptical, Title: m.opticalBtn, Description: m.opticalDesc},
+		{ID: pickChanneling, Title: m.channelingBtn, Description: m.channelingDesc},
+		{ID: pickClinic, Title: m.clinicBtn, Description: m.clinicDesc},
+		{ID: pickAll, Title: m.allBtn, Description: m.allDesc},
+	}
+	wamid, sendErr := d.WA.SendList(ctx, conv.WAID, m.productQuestion, m.openList, rows)
+	status, errText := "sent", ""
+	if sendErr != nil {
+		status, errText = "failed", sendErr.Error()
+		d.Log.Error("auto-reply: send product list", "conversation", conv.ID, "err", sendErr)
+	}
+	if _, err := d.Store.SaveOutbound(conv.ID, wamid, "interactive", store.Body{Text: m.productQuestion}, status, errText); err != nil {
+		d.Log.Error("auto-reply: save product list", "conversation", conv.ID, "err", err)
+		return
+	}
+	d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: conv.ID})
+}
+
+// wantsAllProducts recognises a tapped "All products" row by its title (any language).
+func wantsAllProducts(text string) bool {
+	t := strings.ToLower(strings.TrimSpace(text))
+	for _, m := range menus {
+		if t == strings.ToLower(m.allBtn) {
+			return true
+		}
+	}
+	return false
+}
+
+// sendAllProducts describes every product (what it is, price, trial or demo), then asks again
+// which one the customer wants.
+func (d Deps) sendAllProducts(ctx context.Context, conv store.Conversation, lang string) {
+	m := menuFor(lang)
+	var parts []string
+	for _, p := range []string{productOptical, productClinic, productChanneling} {
+		parts = append(parts, m.info[p])
+	}
+	if _, err := d.deliverText(ctx, conv, strings.Join(parts, "\n\n")); err != nil {
+		d.Log.Error("auto-reply: send all products", "conversation", conv.ID, "err", err)
+		return
+	}
+	d.sendProductPicker(ctx, conv, lang)
 }
 
 // pickedProduct recognises a tapped product button by its title (any language), or "".
@@ -244,4 +294,15 @@ func pickedProduct(text string) string {
 		}
 	}
 	return ""
+}
+
+// cameAboutChanneling reports whether any message from the customer mentions channeling, as the
+// ad's first message does ("…the Smart Channeling System").
+func cameAboutChanneling(msgs []store.Message) bool {
+	for _, m := range msgs {
+		if m.Direction == "in" && productFromText(bodyText(m)) == productChanneling {
+			return true
+		}
+	}
+	return false
 }

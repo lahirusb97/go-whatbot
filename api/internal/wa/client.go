@@ -58,6 +58,37 @@ func (c *Client) SendButtons(ctx context.Context, to, text string, buttons []But
 	})
 }
 
+// Row is one choice in a list message (title max 24 chars, description max 72).
+type Row struct {
+	ID          string
+	Title       string
+	Description string
+}
+
+// SendList sends an interactive list: one "open" button that shows up to 10 choices (24h window
+// only). Use it instead of SendButtons when there are more than 3 choices.
+func (c *Client) SendList(ctx context.Context, to, text, openLabel string, rows []Row) (string, error) {
+	var rs []map[string]string
+	for _, r := range rows {
+		row := map[string]string{"id": r.ID, "title": r.Title}
+		if r.Description != "" {
+			row["description"] = r.Description
+		}
+		rs = append(rs, row)
+	}
+	return c.send(ctx, to, map[string]any{
+		"type": "interactive",
+		"interactive": map[string]any{
+			"type": "list",
+			"body": map[string]string{"text": text},
+			"action": map[string]any{
+				"button":   openLabel,
+				"sections": []map[string]any{{"title": "Eyevixa", "rows": rs}},
+			},
+		},
+	})
+}
+
 // MarkReadTyping marks the customer's message as read (blue ticks) and shows "typing…"
 // in their chat until we reply or 25 seconds pass.
 func (c *Client) MarkReadTyping(ctx context.Context, wamid string) error {

@@ -1,9 +1,7 @@
 # Product: Personal Doctor Clinic
 
 For: a doctor who runs their own clinic (one doctor, their own patients).
-One system for the clinic's two parts:
-• *Dispensary*: managing the clinic's dispensary
-• *Personal channeling*: managing the doctor's own channeling
+One system to manage the doctor's own personal channeling.
 
 Next step: free 30-day trial, set up right here in the chat. Collect, one per message:
 1. the doctor's name and mobile (see below)

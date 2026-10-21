@@ -86,6 +86,7 @@ type Message struct {
 			Title string `json:"title"`
 		} `json:"button_reply"`
 		ListReply *struct {
+			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"list_reply"`
 	} `json:"interactive"`
@@ -152,7 +153,7 @@ func (m Message) Content() Content {
 			case m.Interactive.ButtonReply != nil:
 				c.Text, c.ReplyID = m.Interactive.ButtonReply.Title, m.Interactive.ButtonReply.ID
 			case m.Interactive.ListReply != nil:
-				c.Text = m.Interactive.ListReply.Title
+				c.Text, c.ReplyID = m.Interactive.ListReply.Title, m.Interactive.ListReply.ID
 			}
 		}
 	case "reaction":

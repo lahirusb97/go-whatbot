@@ -6,8 +6,8 @@ func TestAmbiguousChanneling(t *testing.T) {
 	cases := map[string]bool{
 		"Hi! I'd like more info about the Smart Channeling System.": true,
 		"channeling software":                   true,
-		"I run a channel center with 5 doctors": false,
-		"channeling centre software":            false,
+		"I run a channel center with 5 doctors": true,
+		"channeling centre software":            true,
 		"personal channeling for my clinic":     false, // clinic keyword wins
 		"optical shop software":                 false,
 	}
