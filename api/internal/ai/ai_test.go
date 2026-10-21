@@ -110,8 +110,24 @@ func TestRegisterToolOfferedOnlyForTrialProducts(t *testing.T) {
 	}
 	c.CanRegister = nil
 	c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", "clinic")
-	if strings.Contains(got, `"tools"`) {
-		t.Error("no CanRegister: tool must not be offered")
+	if strings.Contains(got, `"register_trial"`) {
+		t.Error("no CanRegister: register tool must not be offered")
+	}
+	if !strings.Contains(got, `"ask_product"`) {
+		t.Error("ask_product must always be offered")
+	}
+}
+
+func TestReplyReturnsAskProduct(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"ask_product","arguments":"{}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m"}
+
+	ans, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "channeling"}}, "en", "")
+	if err != nil || !ans.AskProduct || ans.Text != "" {
+		t.Fatalf("answer = %+v, err = %v", ans, err)
 	}
 }
 
@@ -129,5 +145,18 @@ func TestReplyReturnsRegistration(t *testing.T) {
 	want := Registration{Product: "clinic", Name: "Dr Nimal", BusinessName: "Nimal Clinic", Address: "Kandy"}
 	if ans.Register == nil || *ans.Register != want || ans.Text != "" {
 		t.Fatalf("answer = %+v", ans)
+	}
+}
+
+func TestReplyReturnsAskLanguage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"ask_language","arguments":"{}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m"}
+
+	ans, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Change alnguage"}}, "si", "")
+	if err != nil || !ans.AskLanguage || ans.Text != "" {
+		t.Fatalf("answer = %+v, err = %v", ans, err)
 	}
 }

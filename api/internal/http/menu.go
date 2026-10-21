@@ -35,7 +35,9 @@ type menuText struct {
 	// (WhatsApp limits button titles to 20 characters).
 	productQuestion                      string
 	opticalBtn, channelingBtn, clinicBtn string
-	trialBtn, infoBtn, restartBtn        string
+	// picked confirms the software the customer chose (before the menu), per product.
+	picked                        map[string]string
+	trialBtn, infoBtn, restartBtn string
 	// Channeling Center has no trial: its customers book a demo instead.
 	demoBtn, demoFollowUp, demoStart string
 	// info describes the software, keyed by product; "" is for a customer whose product is unknown.
@@ -45,13 +47,18 @@ type menuText struct {
 var menus = map[string]menuText{
 	"en": {
 		menu:            "Great! How can we help you today?",
-		productQuestion: "Which software are you interested in? Please tap one below 👇",
-		opticalBtn:      "Optical shop",
-		channelingBtn:   "Channel center",
-		clinicBtn:       "My own clinic",
-		trialBtn:        "Free 30-day trial",
-		infoBtn:         "Software info",
-		restartBtn:      "Change language",
+		productQuestion: "Which Eyevixa software do you need? 👇\nPlease tap one below.",
+		picked: map[string]string{
+			productOptical:    "You chose *Eyevixa Optical* (optical shops and eye clinics). It comes with a free 30-day trial.",
+			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; our team gives you a demo.",
+			productClinic:     "You chose *Personal Doctor Clinic* software (a doctor's own clinic). It comes with a free 30-day trial.",
+		},
+		opticalBtn:    "Optical shop",
+		channelingBtn: "Channel center",
+		clinicBtn:     "My own clinic",
+		trialBtn:      "Free 30-day trial",
+		infoBtn:       "Software info",
+		restartBtn:    "Change language",
 		info: map[string]string{
 			productOptical: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
 				"• Patient records\n" +
@@ -80,13 +87,18 @@ var menus = map[string]menuText{
 	},
 	"si": {
 		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
-		productQuestion: "ඔබට ඕන software එක මොකක්ද? පහතින් එකක් tap කරන්න 👇\n(optical shop එකකට, doctors කිහිප දෙනෙක් ඉන්න channel center එකකට, නැත්නම් ඔබේම clinic එකකට)",
-		opticalBtn:      "Optical shop එක",
-		channelingBtn:   "Channel center එක",
-		clinicBtn:       "මගේම clinic එක",
-		trialBtn:        "නොමිල දින 30 trial",
-		infoBtn:         "Software විස්තර",
-		restartBtn:      "භාෂාව වෙනස් කරන්න",
+		productQuestion: "ඔබට ඕන Eyevixa software එක මොකක්ද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
+		picked: map[string]string{
+			productOptical:    "ඔබ තෝරගත්තේ *Eyevixa Optical* (optical shops සහ eye clinics). මේකට නොමිල දින 30 trial එකක් තියෙනවා.",
+			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, අපේ team එක demo එකක් දෙනවා.",
+			productClinic:     "ඔබ තෝරගත්තේ *Personal Doctor Clinic* software (doctor කෙනෙක්ගේම clinic). මේකට නොමිල දින 30 trial එකක් තියෙනවා.",
+		},
+		opticalBtn:    "Optical shop එක",
+		channelingBtn: "Channel center එක",
+		clinicBtn:     "මගේම clinic එක",
+		trialBtn:      "නොමිල දින 30 trial",
+		infoBtn:       "Software විස්තර",
+		restartBtn:    "භාෂාව වෙනස් කරන්න",
 		info: map[string]string{
 			productOptical: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
 				"• Patient records\n" +
@@ -166,7 +178,11 @@ func (d Deps) sendButtons(ctx context.Context, conv store.Conversation, text str
 func (d Deps) sendMenu(ctx context.Context, conv store.Conversation, lang, product string) {
 	m := menuFor(lang)
 	btn, _, _ := m.next(product)
-	d.sendButtons(ctx, conv, m.menu, []wa.Button{
+	text := m.menu
+	if p := m.picked[product]; p != "" {
+		text = p + "\n\n" + m.menu
+	}
+	d.sendButtons(ctx, conv, text, []wa.Button{
 		{ID: menuButtonTrial, Title: btn},
 		{ID: menuButtonInfo, Title: m.infoBtn},
 		{ID: menuButtonRestart, Title: m.restartBtn},

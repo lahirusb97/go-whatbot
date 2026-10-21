@@ -62,7 +62,7 @@ func wantsLanguageMenu(text string) bool {
 	if t == "" || len(strings.Fields(t)) > 5 || languageFromText(t) != "" {
 		return false
 	}
-	for _, w := range []string{"language", "langauge", "lang", "භාෂාව", "basha", "bhasha",
+	for _, w := range []string{"language", "langauge", "nguage", "laguage", "langage", "lang", "භාෂාව", "basha", "bhasha",
 		"restart", "start over", "start again", "beginning", "begining", "menu", "reset",
 		"from the start", "from start", "නැවත ආරම්භ", "ආරම්භයේ"} {
 		if strings.Contains(t, w) {
@@ -186,6 +186,15 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 	ans, usage, err := d.AI.Reply(ctx, history, lang, product)
 	if err != nil {
 		d.Log.Error("auto-reply: openai", "conversation", convID, "err", err)
+		return
+	}
+	if ans.AskLanguage {
+		d.askLanguage(ctx, conv)
+		return
+	}
+	if ans.AskProduct {
+		d.sendProductPicker(ctx, conv, lang)
+		d.Log.Info("auto-reply: ask_product", "conversation", convID, "lang", lang, "product", product)
 		return
 	}
 	if ans.Register != nil {

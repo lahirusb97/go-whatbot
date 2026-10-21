@@ -34,3 +34,22 @@ func productFromText(text string) string {
 	}
 	return ""
 }
+
+// channelCenterWords say the customer means a center with several doctors.
+var channelCenterWords = []string{"center", "centre", "several doctors", "multiple doctors", "සෙන්ටර්", "මධ්‍යස්ථාන"}
+
+// ambiguousChanneling reports a message that says "channeling" but not which kind of customer they
+// are (a center with several doctors, or a doctor's own clinic): the right product, and whether it
+// has a free trial, depends on it, so the customer is asked instead of the bot guessing.
+func ambiguousChanneling(text string) bool {
+	t := strings.ToLower(text)
+	if productFromText(t) != productChanneling {
+		return false
+	}
+	for _, w := range channelCenterWords {
+		if strings.Contains(t, w) {
+			return false
+		}
+	}
+	return true
+}

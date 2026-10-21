@@ -63,11 +63,28 @@ type Registration struct {
 	Mobile       string `json:"mobile"` // empty: their WhatsApp number
 }
 
-// Answer is the model's next step: a message to send, or a trial account to register.
+// Answer is the model's next step: a message to send, a trial account to register, or the
+// product buttons (AskProduct) when it is unsure which software the customer means.
 type Answer struct {
-	Text     string
-	Register *Registration
+	Text        string
+	Register    *Registration
+	AskProduct  bool
+	AskLanguage bool
 }
+
+// askLanguageTool lets the model send the English / Sinhala buttons when the customer wants another
+// language (however they spell it), instead of listing the languages in text.
+const askLanguageTool = `{"type":"function","function":{
+"name":"ask_language",
+"description":"Show the customer tap buttons to choose English or Sinhala. Call it when they ask to change language or start over, even with a typo. Do not write the languages in text.",
+"parameters":{"type":"object","additionalProperties":false,"properties":{}}}}`
+
+// askProductTool is always offered. The product question is sent as tap buttons by the server, with
+// the same button names as the menu, so the model never types the options itself.
+const askProductTool = `{"type":"function","function":{
+"name":"ask_product",
+"description":"Show the customer tap buttons to choose the software: Optical shop, Channel center or My own clinic. Call it whenever you are unsure which one they mean, or what they say does not match the product you are on. Do not write the options in text.",
+"parameters":{"type":"object","additionalProperties":false,"properties":{}}}}`
 
 // registerTool is sent byte-identical on every call that offers it, so the prompt prefix stays cacheable.
 var registerTool = json.RawMessage(`[{"type":"function","function":{
@@ -143,9 +160,13 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 		"messages":              msgs,
 		"max_completion_tokens": maxReplyTokens,
 	}
+	tools := []json.RawMessage{json.RawMessage(askProductTool), json.RawMessage(askLanguageTool)}
 	if c.offersRegister(product) {
-		payload["tools"] = registerTool
+		var reg []json.RawMessage
+		_ = json.Unmarshal(registerTool, &reg)
+		tools = append(tools, reg...)
 	}
+	payload["tools"] = tools
 	buf, _ := json.Marshal(payload)
 	base := c.BaseURL
 	if base == "" {
@@ -206,6 +227,12 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 	}
 	m := parsed.Choices[0].Message
 	for _, tc := range m.ToolCalls {
+		if tc.Function.Name == "ask_language" {
+			return Answer{AskLanguage: true}, u, nil
+		}
+		if tc.Function.Name == "ask_product" {
+			return Answer{AskProduct: true}, u, nil
+		}
 		if tc.Function.Name != "register_trial" {
 			continue
 		}

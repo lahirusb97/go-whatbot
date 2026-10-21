@@ -118,9 +118,15 @@ func (d Deps) processValue(v wa.Value) error {
 					return err
 				}
 			}
-			if product := productFromText(c.Text); product != "" && c.Type == "text" {
-				if err := d.Store.SetProduct(msg.ConversationID, product); err != nil {
-					return err
+			if c.Type == "text" {
+				product := productFromText(c.Text)
+				if ambiguousChanneling(c.Text) {
+					product = "" // forget an earlier guess: the picker asks which software they mean
+				}
+				if product != "" || ambiguousChanneling(c.Text) {
+					if err := d.Store.SetProduct(msg.ConversationID, product); err != nil {
+						return err
+					}
 				}
 			}
 			if c.Type == "text" || c.Type == "interactive" || c.Type == "button" {
