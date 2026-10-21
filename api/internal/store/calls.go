@@ -1,10 +1,6 @@
 package store
 
-import (
-	"database/sql"
-	"errors"
-	"time"
-)
+import "time"
 
 // Outcomes of a support call to the client.
 const (
@@ -50,21 +46,4 @@ func (s *Store) ListCalls(convID int64, limit int) ([]CallLog, error) {
 		out = append(out, c)
 	}
 	return out, rows.Err()
-}
-
-// ClientNote is the free-text note kept on the chat's client ("" when none).
-func (s *Store) ClientNote(convID int64) (string, error) {
-	var note string
-	err := s.DB.QueryRow(`SELECT note FROM conversation_prefs WHERE conversation_id = $1`, convID).Scan(&note)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return note, err
-}
-
-func (s *Store) SetClientNote(convID int64, note string) error {
-	_, err := s.DB.Exec(
-		`INSERT INTO conversation_prefs (conversation_id, note) VALUES ($1, $2)
-		 ON CONFLICT(conversation_id) DO UPDATE SET note = excluded.note`, convID, note)
-	return err
 }

@@ -20,7 +20,6 @@ func mountConversations(d Deps) func(chi.Router) {
 		r.Get("/{id}", d.getThread)
 		r.Post("/{id}/read", d.markRead)
 		r.Post("/{id}/calls", d.logCall)
-		r.Put("/{id}/note", d.saveNote)
 	}
 }
 
@@ -102,10 +101,7 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-const (
-	maxCallNote   = 500
-	maxClientNote = 2000
-)
+const maxCallNote = 500
 
 // logCall records that support called the client: answered or not, with an optional note.
 func (d Deps) logCall(w http.ResponseWriter, r *http.Request) {
@@ -139,34 +135,6 @@ func (d Deps) logCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, call)
-}
-
-// saveNote replaces the free-text note kept on the chat's client; an empty note clears it.
-func (d Deps) saveNote(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	var in struct {
-		Note string `json:"note"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid json")
-		return
-	}
-	in.Note = strings.TrimSpace(in.Note)
-	if len([]rune(in.Note)) > maxClientNote {
-		writeError(w, http.StatusBadRequest, "note is too long")
-		return
-	}
-	if !d.conversationExists(w, id) {
-		return
-	}
-	if err := d.Store.SetClientNote(id, in.Note); err != nil {
-		d.serverError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"note": in.Note})
 }
 
 // conversationExists writes the error response and returns false when the chat is missing.

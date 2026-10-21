@@ -68,16 +68,3 @@ export function useLogCall(conversationId: number) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['thread', conversationId] }),
   })
 }
-
-/** Saves the free-text note kept on the client. */
-export function useSaveNote(conversationId: number) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (note: string) =>
-      api<{ note: string }>(endpoints.conversations.note(conversationId), {
-        method: 'PUT',
-        body: JSON.stringify({ note }),
-      }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['thread', conversationId] }),
-  })
-}

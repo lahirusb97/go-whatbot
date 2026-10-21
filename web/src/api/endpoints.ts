@@ -14,7 +14,6 @@ export const endpoints = {
     thread: (id: string | number) => `${API}/conversations/${id}`,
     read: (id: string | number) => `${API}/conversations/${id}/read`,
     calls: (id: string | number) => `${API}/conversations/${id}/calls`,
-    note: (id: string | number) => `${API}/conversations/${id}/note`,
   },
   messages: `${API}/messages`,
   templates: `${API}/templates`,

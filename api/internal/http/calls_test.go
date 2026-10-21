@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestCallLogAndClientNote(t *testing.T) {
+func TestCallLog(t *testing.T) {
 	srv, st := newTestServer(t, "http://127.0.0.1:1") // Meta is never called here
 	body := []byte(inbound)
 	post(t, srv.URL+"/webhook", body, sign(body))
@@ -44,25 +44,18 @@ func TestCallLogAndClientNote(t *testing.T) {
 	if c, _ := do("POST", base+"/calls", `{"outcome":"answered","note":"  wants a demo on Friday  "}`); c != 201 {
 		t.Fatalf("log call: want 201, got %d", c)
 	}
-	if c, _ := do("PUT", base+"/note", `{"note":"Owner is Dr. Silva; call after 5pm"}`); c != 200 {
-		t.Fatalf("save note: want 200, got %d", c)
-	}
 
 	c, b := do("GET", base, "")
 	if c != 200 {
 		t.Fatalf("thread: %d", c)
 	}
 	var th struct {
-		Conversation struct{ Note string } `json:"conversation"`
-		Calls        []struct {
+		Calls []struct {
 			Outcome, Note, CreatedBy string
 		} `json:"calls"`
 	}
 	if err := json.Unmarshal(b, &th); err != nil {
 		t.Fatal(err)
-	}
-	if th.Conversation.Note != "Owner is Dr. Silva; call after 5pm" {
-		t.Fatalf("note = %q", th.Conversation.Note)
 	}
 	// Newest first, trimmed, and attributed to the signed-in user.
 	if len(th.Calls) != 2 || th.Calls[0].Outcome != "answered" || th.Calls[0].Note != "wants a demo on Friday" ||

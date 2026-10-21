@@ -1,15 +1,16 @@
-import { ArrowLeft, Phone, StickyNote } from 'lucide-react'
+import { ArrowLeft, History, Phone } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { useMarkRead, useThread } from '@/api/chat'
-import CallPanel from '@/components/CallPanel'
+import CallDialog from '@/components/CallDialog'
+import CallHistoryDialog from '@/components/CallHistoryDialog'
 import ContactAvatar from '@/components/ContactAvatar'
 import Composer from '@/components/Composer'
 import MessageBubble from '@/components/MessageBubble'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { callTime, OUTCOME_LABEL, outcomeClass } from '@/lib/calls'
+import { callTime, OUTCOME_LABEL } from '@/lib/calls'
 import { dayLabel, displayName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -18,7 +19,8 @@ export default function ThreadPage() {
   const { data, isPending, isError } = useThread(id)
   const markRead = useMarkRead(id)
   const bottom = useRef<HTMLDivElement>(null)
-  const [panelOpen, setPanelOpen] = useState(false)
+  const [callOpen, setCallOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   const unread = data?.conversation.unreadCount ?? 0
   const count = data?.messages.length ?? 0
@@ -54,31 +56,36 @@ export default function ThreadPage() {
           <p className="truncate font-medium leading-tight">{name}</p>
           <p className="truncate text-xs text-muted-foreground">+{c.waId}</p>
         </div>
-        {lastCall && (
-          <span className="hidden text-xs text-muted-foreground sm:block" title={`Last call: ${callTime(lastCall.createdAt)}`}>
-            <span className={cn('font-medium', outcomeClass(lastCall.outcome))}>{OUTCOME_LABEL[lastCall.outcome]}</span>
-            {' · '}
-            {callTime(lastCall.createdAt)}
-          </span>
-        )}
         <Badge variant={c.windowOpen ? 'default' : 'secondary'}>
           {c.windowOpen ? '24h window open' : 'Window closed'}
         </Badge>
+        <Button variant="ghost" size="icon" aria-label="Log a call" title="Log a call" onClick={() => setCallOpen(true)}>
+          <Phone className="size-5" />
+        </Button>
         <Button
-          variant={panelOpen ? 'secondary' : 'ghost'}
+          variant="ghost"
           size="icon"
-          aria-expanded={panelOpen}
-          aria-label="Calls and notes"
-          title="Calls and notes"
-          onClick={() => setPanelOpen((o) => !o)}
+          aria-label="Call history"
+          title={lastCall ? `Call history. Last: ${OUTCOME_LABEL[lastCall.outcome]}, ${callTime(lastCall.createdAt)}` : 'Call history'}
+          onClick={() => setHistoryOpen(true)}
           className="relative"
         >
-          <Phone className="size-5" />
-          {c.note && <StickyNote className="absolute -top-0.5 -right-0.5 size-3.5 text-amber-600" aria-label="Has a note" />}
+          <History className="size-5" />
+          {calls.length > 0 && (
+            <span
+              className={cn(
+                'absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium text-white',
+                lastCall.outcome === 'answered' ? 'bg-emerald-600' : 'bg-red-600',
+              )}
+            >
+              {calls.length}
+            </span>
+          )}
         </Button>
       </header>
 
-      {panelOpen && <CallPanel key={id} conversationId={id} calls={calls} note={c.note ?? ''} />}
+      <CallDialog key={`call-${id}`} conversationId={id} name={name} open={callOpen} onOpenChange={setCallOpen} />
+      <CallHistoryDialog name={name} calls={calls} open={historyOpen} onOpenChange={setHistoryOpen} />
 
       <div className="min-h-0 flex-1 overflow-y-auto bg-chat-bg px-3 py-4 sm:px-[8%]">
         <div className="flex flex-col gap-1.5">

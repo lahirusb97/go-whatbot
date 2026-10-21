@@ -29,8 +29,6 @@ export interface Conversation {
   windowOpen: boolean
   /** Product the customer asked about; '' when not known yet. */
   product: Product | ''
-  /** Support's free-text note about the client (thread view only). */
-  note?: string
   lastMessage?: {
     type: string
     body: MessageBody
