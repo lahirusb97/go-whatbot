@@ -13,4 +13,4 @@ Registration link: https://myclinic.eyevixa.com/login
 Price: not listed: say the trial is free and the team will share pricing.
 
 Any more specific feature (patients, medicine stock, billing, reports, etc.): say the team will confirm.
-If the customer runs a center with several doctors, the right product is *Channeling Center* (bought once, Rs. 40,000, demo by our team, no trial).
+If the customer runs a center with several doctors, the right product is *Channeling Center* (bought once, Rs. 40,000, live demo (link sent in chat), no trial).

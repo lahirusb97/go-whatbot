@@ -51,13 +51,17 @@ type menuText struct {
 	info map[string]string
 }
 
+// demoLink is the live Channeling Center demo (signs in with the demo account pre-filled).
+// Channel centers get this instead of a free trial.
+const demoLink = "https://chanel.eyevixa.com/#/login"
+
 var menus = map[string]menuText{
 	"en": {
 		menu:            "Great! How can we help you today?",
 		productQuestion: "Which Eyevixa software do you need? 👇\nPlease tap one below.",
 		picked: map[string]string{
 			productOptical:    "You chose *Eyevixa Optical* (optical shops and eye clinics). It comes with a free 30-day trial.",
-			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; our team gives you a demo.",
+			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; you get a live demo link instead.",
 			productClinic:     "You chose *Personal Doctor Clinic* software (a doctor's own clinic). It comes with a free 30-day trial.",
 		},
 		opticalBtn:      "Optical shop",
@@ -94,15 +98,17 @@ var menus = map[string]menuText{
 		infoFollowUp: "Would you like to try it? You can activate a free 30-day trial.",
 		trialStart:   "Wonderful! 🎉 Let's get your free 30-day trial started. What is your name?",
 		demoBtn:      "Book a demo",
-		demoFollowUp: "Would you like to see it in action? Our team can give you a demo.",
-		demoStart:    "Wonderful! 🎉 Let's arrange your demo. What is your name?",
+		demoFollowUp: "Would you like to see it in action? Tap below and I'll send you our live demo.",
+		demoStart: "Wonderful! 🎉 Here is our live demo of the Channeling Center system:\n" + demoLink + "\n" +
+			"Just tap *Sign in*, it is already filled in. Channel centers do not get a free trial, so this demo is for you to review the system.\n\n" +
+			"So our team can follow up with you, what is your name?",
 	},
 	"si": {
 		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
 		productQuestion: "ඔබට ඕන Eyevixa software එක මොකක්ද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
 		picked: map[string]string{
 			productOptical:    "ඔබ තෝරගත්තේ *Eyevixa Optical* (optical shops සහ eye clinics). මේකට නොමිල දින 30 trial එකක් තියෙනවා.",
-			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, අපේ team එක demo එකක් දෙනවා.",
+			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, ඒ වෙනුවට live demo link එකක් දෙනවා.",
 			productClinic:     "ඔබ තෝරගත්තේ *Personal Doctor Clinic* software (doctor කෙනෙක්ගේම clinic). මේකට නොමිල දින 30 trial එකක් තියෙනවා.",
 		},
 		opticalBtn:      "Optical shop එක",
@@ -139,8 +145,10 @@ var menus = map[string]menuText{
 		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 30ක trial එකක් activate කරගන්න පුළුවන්.",
 		trialStart:   "නියමයි! 🎉 ඔබේ නොමිල දින 30 trial එක පටන් ගමු. ඔබේ නම කියන්න පුළුවන්ද?",
 		demoBtn:      "Demo එකක් ගන්න",
-		demoFollowUp: "System එක වැඩ කරන හැටි බලන්න කැමතිද? අපේ team එක ඔබට demo එකක් පෙන්නනවා.",
-		demoStart:    "නියමයි! 🎉 ඔබේ demo එක arrange කරමු. ඔබේ නම කියන්න පුළුවන්ද?",
+		demoFollowUp: "System එක වැඩ කරන හැටි බලන්න කැමතිද? පහතින් tap කරන්න, මම live demo එකේ link එක එවන්නම්.",
+		demoStart: "නියමයි! 🎉 මේ තියෙන්නේ Channeling Center system එකේ live demo එක:\n" + demoLink + "\n" +
+			"*Sign in* එක tap කරන්න, හැම දෙයක්ම කලින්ම පුරවලා තියෙනවා. Channel centers වලට නොමිල trial එකක් නෑ, ඒ නිසා මේ demo එක system එක බලන්න.\n\n" +
+			"අපේ team එකට ඔබව අමතන්න, ඔබේ නම කියන්න පුළුවන්ද?",
 	},
 }
 
