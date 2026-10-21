@@ -148,6 +148,9 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		text := bodyText(last)
 		switch {
 		case languageFromText(text) != "":
+			d.sendMenuOrPicker(ctx, conv, lang, product)
+			return
+		case pickedProduct(text) != "":
 			d.sendMenu(ctx, conv, lang, product)
 			return
 		case confirmAnswer(text, msgs) == "yes":
@@ -160,9 +163,19 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 			d.sendInfo(ctx, conv, lang, product)
 			return
 		case menuAction(text) == "trial":
+			if product == "" {
+				d.sendProductPicker(ctx, conv, lang)
+				return
+			}
 			d.startTrial(ctx, conv, lang, product)
 			return
 		}
+	}
+
+	// The model must not have to ask which software: until it is known, offer the buttons.
+	if product == "" {
+		d.sendProductPicker(ctx, conv, lang)
+		return
 	}
 
 	// Starting over: the model only sees what was said after the latest language question.
@@ -255,4 +268,13 @@ func bodyText(m store.Message) string {
 	}
 	_ = json.Unmarshal(m.Body, &b)
 	return b.Text
+}
+
+// sendMenuOrPicker follows a language choice: the menu for a known product, else the product buttons.
+func (d Deps) sendMenuOrPicker(ctx context.Context, conv store.Conversation, lang, product string) {
+	if product == "" {
+		d.sendProductPicker(ctx, conv, lang)
+		return
+	}
+	d.sendMenu(ctx, conv, lang, product)
 }

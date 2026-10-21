@@ -17,10 +17,25 @@ const (
 	menuButtonRestart = "menu_restart"
 )
 
+// Quick-reply button ids for the "which software?" question (at most three buttons fit).
+const (
+	pickOptical    = "pick_optical"
+	pickChanneling = "pick_channeling"
+	pickClinic     = "pick_clinic"
+)
+
+var productByButton = map[string]string{
+	pickOptical: productOptical, pickChanneling: productChanneling, pickClinic: productClinic,
+}
+
 // menuText holds the fixed (no OpenAI call) wording of the menu flow, per language.
 type menuText struct {
 	menu, infoFollowUp, trialStart string
-	trialBtn, infoBtn, restartBtn  string
+	// productQuestion asks which software the customer wants; the three buttons answer it
+	// (WhatsApp limits button titles to 20 characters).
+	productQuestion                      string
+	opticalBtn, channelingBtn, clinicBtn string
+	trialBtn, infoBtn, restartBtn        string
 	// Channeling Center has no trial: its customers book a demo instead.
 	demoBtn, demoFollowUp, demoStart string
 	// info describes the software, keyed by product; "" is for a customer whose product is unknown.
@@ -29,10 +44,14 @@ type menuText struct {
 
 var menus = map[string]menuText{
 	"en": {
-		menu:       "Great! How can we help you today?",
-		trialBtn:   "Free 30-day trial",
-		infoBtn:    "Software info",
-		restartBtn: "Change language",
+		menu:            "Great! How can we help you today?",
+		productQuestion: "Which software are you interested in? Please tap one below 👇",
+		opticalBtn:      "Optical shop",
+		channelingBtn:   "Channel center",
+		clinicBtn:       "My own clinic",
+		trialBtn:        "Free 30-day trial",
+		infoBtn:         "Software info",
+		restartBtn:      "Change language",
 		info: map[string]string{
 			productOptical: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
 				"• Patient records\n" +
@@ -60,10 +79,14 @@ var menus = map[string]menuText{
 		demoStart:    "Wonderful! 🎉 Let's arrange your demo. What is your name?",
 	},
 	"si": {
-		menu:       "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
-		trialBtn:   "නොමිල දින 30 trial",
-		infoBtn:    "Software විස්තර",
-		restartBtn: "භාෂාව වෙනස් කරන්න",
+		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
+		productQuestion: "ඔබට ඕන software එක මොකක්ද? පහතින් එකක් tap කරන්න 👇\n(optical shop එකකට, doctors කිහිප දෙනෙක් ඉන්න channel center එකකට, නැත්නම් ඔබේම clinic එකකට)",
+		opticalBtn:      "Optical shop එක",
+		channelingBtn:   "Channel center එක",
+		clinicBtn:       "මගේම clinic එක",
+		trialBtn:        "නොමිල දින 30 trial",
+		infoBtn:         "Software විස්තර",
+		restartBtn:      "භාෂාව වෙනස් කරන්න",
 		info: map[string]string{
 			productOptical: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
 				"• Patient records\n" +
@@ -179,4 +202,30 @@ func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang, pro
 	if _, err := d.deliverText(ctx, conv, start); err != nil {
 		d.Log.Error("auto-reply: start trial", "conversation", conv.ID, "err", err)
 	}
+}
+
+// sendProductPicker asks which software the customer wants, as three tap buttons.
+func (d Deps) sendProductPicker(ctx context.Context, conv store.Conversation, lang string) {
+	m := menuFor(lang)
+	d.sendButtons(ctx, conv, m.productQuestion, []wa.Button{
+		{ID: pickOptical, Title: m.opticalBtn},
+		{ID: pickChanneling, Title: m.channelingBtn},
+		{ID: pickClinic, Title: m.clinicBtn},
+	})
+}
+
+// pickedProduct recognises a tapped product button by its title (any language), or "".
+func pickedProduct(text string) string {
+	t := strings.ToLower(strings.TrimSpace(text))
+	for _, m := range menus {
+		switch t {
+		case strings.ToLower(m.opticalBtn):
+			return productOptical
+		case strings.ToLower(m.channelingBtn):
+			return productChanneling
+		case strings.ToLower(m.clinicBtn):
+			return productClinic
+		}
+	}
+	return ""
 }

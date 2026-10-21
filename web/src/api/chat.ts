@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { Conversation, Message, ProductTab, Thread } from '@/lib/types'
+import type { CallLog, CallOutcome, Conversation, Message, ProductTab, Thread } from '@/lib/types'
 
 import { api } from './client'
 import { endpoints } from './endpoints'
@@ -56,5 +56,28 @@ export function useSendMessage(conversationId: number) {
       qc.invalidateQueries({ queryKey: ['conversations'] })
       qc.invalidateQueries({ queryKey: ['thread', conversationId] })
     },
+  })
+}
+
+/** Records that support called the client: answered or not, with an optional note. */
+export function useLogCall(conversationId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { outcome: CallOutcome; note: string }) =>
+      api<CallLog>(endpoints.conversations.calls(conversationId), { method: 'POST', body: JSON.stringify(v) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['thread', conversationId] }),
+  })
+}
+
+/** Saves the free-text note kept on the client. */
+export function useSaveNote(conversationId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (note: string) =>
+      api<{ note: string }>(endpoints.conversations.note(conversationId), {
+        method: 'PUT',
+        body: JSON.stringify({ note }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['thread', conversationId] }),
   })
 }

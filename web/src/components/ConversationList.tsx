@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { PRODUCT_TABS } from '@/lib/products'
 import type { ProductTab } from '@/lib/types'
-import { cn } from '@/lib/utils'
 
 import ContactAvatar from './ContactAvatar'
 import ConversationItem from './ConversationItem'
@@ -72,36 +71,23 @@ export default function ConversationList() {
         </div>
       </div>
 
-      <nav aria-label="Filter chats by product" className="flex gap-1.5 overflow-x-auto border-b px-2 py-2">
-        {PRODUCT_TABS.map((t) => {
-          const n = t.value ? (unread?.[t.value] ?? 0) : 0
-          const active = tab === t.value
-          return (
-            <button
-              key={t.value || 'all'}
-              type="button"
-              aria-pressed={active}
-              onClick={() => pickTab(t.value)}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm whitespace-nowrap transition-colors',
-                active ? 'bg-primary text-primary-foreground' : 'bg-panel-header text-muted-foreground hover:bg-accent',
-              )}
-            >
-              {t.label}
-              {n > 0 && (
-                <span
-                  className={cn(
-                    'min-w-5 rounded-full px-1.5 text-xs font-medium',
-                    active ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground',
-                  )}
-                >
-                  {n}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </nav>
+      <div className="border-b px-2 py-2">
+        <select
+          aria-label="Filter chats by product"
+          value={tab}
+          onChange={(e) => pickTab(e.target.value as ProductTab)}
+          className="h-9 w-full rounded-lg border bg-panel-header px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {PRODUCT_TABS.map((t) => {
+            const n = t.value ? (unread?.[t.value] ?? 0) : 0
+            return (
+              <option key={t.value || 'all'} value={t.value}>
+                {n > 0 ? `${t.label} (${n} unread)` : t.label}
+              </option>
+            )
+          })}
+        </select>
+      </div>
 
       <ScrollArea className="min-h-0 flex-1">
         {isPending && <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>}

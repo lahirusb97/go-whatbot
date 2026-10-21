@@ -99,6 +99,11 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 	if len(msgs) != 2 || msgs[1].Type != "interactive" {
 		t.Fatalf("want inbound + language question, got %+v", msgs)
 	}
+	// The product is known (the customer would have tapped it, or the ad named it); the
+	// unknown-product buttons are covered by TestUnknownProductIsPickedWithButtons.
+	if err := st.SetProduct(1, productOptical); err != nil {
+		t.Fatal(err)
+	}
 
 	// Customer taps Sinhala: language stored and the menu (trial / info buttons) shown, no OpenAI call.
 	body = buttonReply(time.Now().Unix(), "lang_si", "සිංහල")
@@ -126,7 +131,7 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 		t.Fatalf("expected info + trial button, wa=%d", waCalls.Load())
 	}
 	msgs, _ = st.ListMessages(1, 0, 20)
-	if got := bodyText(msgs[len(msgs)-2]); got != menus["si"].info[""] {
+	if got := bodyText(msgs[len(msgs)-2]); got != menus["si"].info[productOptical] {
 		t.Fatalf("info text = %q", got)
 	}
 	if m := msgs[len(msgs)-1]; m.Type != "interactive" || bodyText(m) != menus["si"].infoFollowUp {
@@ -173,6 +178,11 @@ func TestRestartForgetsEarlierChat(t *testing.T) {
 		post(t, srv.URL+"/webhook", body, sign(body))
 		if !waitFor(func() bool { return waCalls.Load() == int32(i+1) }) {
 			t.Fatalf("step %d: wa=%d openai=%d", i+1, waCalls.Load(), oaiCalls.Load())
+		}
+		if i == 0 { // product known from here on, so free text reaches the model
+			if err := st.SetProduct(1, productOptical); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	if lang, _, _ := st.Language(1); lang != "si" {
@@ -274,6 +284,9 @@ func TestTypedLanguageSwitchesReplyLanguage(t *testing.T) {
 	now := time.Now().Unix()
 	send(freshInbound(now))
 	waitFor(func() bool { return waCalls.Load() == 1 })
+	if err := st.SetProduct(1, productOptical); err != nil {
+		t.Fatal(err)
+	}
 	send(buttonReply(now, "lang_si", "සිංහල"))
 	waitFor(func() bool { return waCalls.Load() == 2 })
 	if lang, _, _ := st.Language(1); lang != "si" {
@@ -368,5 +381,44 @@ func TestAdMessageSetsProduct(t *testing.T) {
 	}
 	if b, _ := lastOpenAIBody.Load().(string); !strings.Contains(b, "Product: Channeling Center") {
 		t.Fatalf("model should get the channeling rule: %s", b)
+	}
+}
+
+func TestProductButtonTitlesFitWhatsApp(t *testing.T) {
+	for lang, m := range menus {
+		for _, title := range []string{m.opticalBtn, m.channelingBtn, m.clinicBtn} {
+			if title == "" || len([]rune(title)) > 20 {
+				t.Errorf("%s: button title %q must be 1-20 characters", lang, title)
+			}
+		}
+	}
+}
+
+func TestUnknownProductIsPickedWithButtons(t *testing.T) {
+	srv, st, oaiCalls, waCalls := autoReplyServer(t, "auto")
+	for i, step := range []func(ts int64) []byte{
+		func(ts int64) []byte { return textInbound(ts, "wamid.PB1", "Hello") },                // language buttons
+		func(ts int64) []byte { return buttonReply(ts, "lang_en", "English") },                // product buttons
+		func(ts int64) []byte { return buttonReply(ts, pickClinic, menus["en"].clinicBtn) },   // menu
+		func(ts int64) []byte { return buttonReply(ts, menuButtonInfo, menus["en"].infoBtn) }, // info + trial button
+	} {
+		body := step(time.Now().Unix())
+		post(t, srv.URL+"/webhook", body, sign(body))
+		want := []int32{1, 2, 3, 5}[i]
+		if !waitFor(func() bool { return waCalls.Load() == want }) {
+			t.Fatalf("step %d: wa=%d, want %d", i, waCalls.Load(), want)
+		}
+		if i == 1 {
+			msgs, _ := st.ListMessages(1, 0, 20)
+			if got := bodyText(msgs[len(msgs)-1]); got != menus["en"].productQuestion {
+				t.Fatalf("after the language, expected the product buttons, got %q", got)
+			}
+		}
+	}
+	if p, _ := st.Product(1); p != productClinic {
+		t.Fatalf("product = %q, want clinic", p)
+	}
+	if oaiCalls.Load() != 0 {
+		t.Fatalf("picking a product with buttons must not call the model: openai=%d", oaiCalls.Load())
 	}
 }

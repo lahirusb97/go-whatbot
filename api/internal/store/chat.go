@@ -47,6 +47,8 @@ type Conversation struct {
 	Last          *LastMessage `json:"lastMessage,omitempty"`
 	// Product the customer asked about ("optical", "channeling", "clinic"), "" when not known yet.
 	Product string `json:"product"`
+	// Note is support's free-text note about the client (thread view only).
+	Note string `json:"note"`
 }
 
 func (c *Conversation) setWindow() {
@@ -271,9 +273,11 @@ func (s *Store) UnreadByProduct() (map[string]int, error) {
 func (s *Store) GetConversation(id int64) (Conversation, error) {
 	var c Conversation
 	err := s.DB.QueryRow(
-		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0)
-		 FROM conversations c JOIN contacts ct ON ct.id = c.contact_id WHERE c.id = $1`, id,
-	).Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt)
+		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0),
+		        COALESCE(p.note, '')
+		 FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
+		 LEFT JOIN conversation_prefs p ON p.conversation_id = c.id WHERE c.id = $1`, id,
+	).Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt, &c.Note)
 	c.setWindow()
 	return c, err
 }
