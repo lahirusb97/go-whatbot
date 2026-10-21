@@ -68,3 +68,62 @@ export function useLogCall(conversationId: number) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['thread', conversationId] }),
   })
 }
+
+export interface RegisterOption {
+  id: string
+  label: string
+}
+
+export interface RegisterInput {
+  product: string
+  language: 'en' | 'si'
+  name: string
+  businessName: string
+  address: string
+  mobile: string
+  send: boolean
+}
+
+export interface RegisterResult {
+  created: boolean
+  mobile: string
+  password: string
+  loginUrl: string
+  message: string
+  sent: boolean
+  sendError: string
+}
+
+/** Products a support agent can register an account for from the chat. */
+export const useRegisterOptions = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['register-options'],
+    queryFn: () => api<RegisterOption[]>(endpoints.conversations.registerOptions),
+    enabled,
+  })
+
+/** Registers the customer's account by hand (same flow as the bot's automatic registration). */
+export function useRegisterAccount(conversationId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: RegisterInput) =>
+      api<RegisterResult>(endpoints.conversations.register(conversationId), { method: 'POST', body: JSON.stringify(v) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      qc.invalidateQueries({ queryKey: ['thread', conversationId] })
+    },
+  })
+}
+
+/** Sends a registration message (credentials included) to the customer; the chat stores it masked. */
+export function useSendCredentials(conversationId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { message: string; password: string }) =>
+      api<void>(endpoints.conversations.sendCredentials(conversationId), { method: 'POST', body: JSON.stringify(v) }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      qc.invalidateQueries({ queryKey: ['thread', conversationId] })
+    },
+  })
+}

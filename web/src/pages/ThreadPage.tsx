@@ -1,10 +1,11 @@
-import { ArrowLeft, History, Phone } from 'lucide-react'
+import { ArrowLeft, History, Phone, UserPlus } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { useMarkRead, useThread } from '@/api/chat'
 import CallDialog from '@/components/CallDialog'
 import CallHistoryDialog from '@/components/CallHistoryDialog'
+import RegisterDialog from '@/components/RegisterDialog'
 import ContactAvatar from '@/components/ContactAvatar'
 import Composer from '@/components/Composer'
 import MessageBubble from '@/components/MessageBubble'
@@ -21,6 +22,7 @@ export default function ThreadPage() {
   const bottom = useRef<HTMLDivElement>(null)
   const [callOpen, setCallOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [registerOpen, setRegisterOpen] = useState(false)
 
   const unread = data?.conversation.unreadCount ?? 0
   const count = data?.messages.length ?? 0
@@ -59,6 +61,15 @@ export default function ThreadPage() {
         <Badge variant={c.windowOpen ? 'default' : 'secondary'}>
           {c.windowOpen ? '24h window open' : 'Window closed'}
         </Badge>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Register account"
+          title="Register account"
+          onClick={() => setRegisterOpen(true)}
+        >
+          <UserPlus className="size-5" />
+        </Button>
         <Button variant="ghost" size="icon" aria-label="Log a call" title="Log a call" onClick={() => setCallOpen(true)}>
           <Phone className="size-5" />
         </Button>
@@ -84,6 +95,16 @@ export default function ThreadPage() {
         </Button>
       </header>
 
+      <RegisterDialog
+        key={`register-${id}`}
+        conversationId={id}
+        name={c.contactName}
+        waId={c.waId}
+        product={c.product}
+        windowOpen={c.windowOpen}
+        open={registerOpen}
+        onOpenChange={setRegisterOpen}
+      />
       <CallDialog key={`call-${id}`} conversationId={id} name={name} open={callOpen} onOpenChange={setCallOpen} />
       <CallHistoryDialog name={name} calls={calls} open={historyOpen} onOpenChange={setHistoryOpen} />
 
