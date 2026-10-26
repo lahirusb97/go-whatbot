@@ -17,6 +17,7 @@ import (
 func mountMessages(d Deps) func(chi.Router) {
 	return func(r chi.Router) {
 		r.Post("/", d.sendMessage)
+		r.Get("/{id}/media", d.messageMedia)
 	}
 }
 

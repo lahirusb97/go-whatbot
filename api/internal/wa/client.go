@@ -167,3 +167,50 @@ func (c *Client) post(ctx context.Context, payload map[string]any) ([]byte, erro
 	}
 	return body, nil
 }
+
+// maxMediaBytes caps a downloaded media file; WhatsApp voice notes are far smaller.
+const maxMediaBytes = 16 << 20
+
+// Media downloads an inbound media file by its id: first the temporary download URL, then the bytes.
+// Meta only keeps media for about 30 days; after that this returns an APIError.
+func (c *Client) Media(ctx context.Context, mediaID string) (data []byte, mime string, err error) {
+	base := c.BaseURL
+	if base == "" {
+		base = "https://graph.facebook.com"
+	}
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: 30 * time.Second}
+	}
+	get := func(url string, limit int64) ([]byte, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+		res, err := hc.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(io.LimitReader(res.Body, limit))
+		if res.StatusCode >= 300 {
+			return nil, &APIError{Status: res.StatusCode, Message: string(body)}
+		}
+		return body, nil
+	}
+
+	meta, err := get(fmt.Sprintf("%s/%s/%s", base, c.Version, mediaID), 1<<20)
+	if err != nil {
+		return nil, "", err
+	}
+	var info struct {
+		URL      string `json:"url"`
+		MimeType string `json:"mime_type"`
+	}
+	if err := json.Unmarshal(meta, &info); err != nil || info.URL == "" {
+		return nil, "", fmt.Errorf("whatsapp api: no download url for media %s", mediaID)
+	}
+	data, err = get(info.URL, maxMediaBytes)
+	return data, info.MimeType, err
+}

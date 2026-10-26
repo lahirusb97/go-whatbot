@@ -181,3 +181,15 @@ func (s *Store) PurgeWebhookEvents(before int64) (int64, error) {
 	}
 	return res.RowsAffected()
 }
+
+// MediaPath returns the saved file name of a message's media, or "" when none is stored yet.
+func (s *Store) MediaPath(msgID int64) (string, error) {
+	var p sql.NullString
+	err := s.DB.QueryRow(`SELECT media_path FROM messages WHERE id = $1`, msgID).Scan(&p)
+	return p.String, err
+}
+
+func (s *Store) SetMediaPath(msgID int64, name string) error {
+	_, err := s.DB.Exec(`UPDATE messages SET media_path = $1 WHERE id = $2`, name, msgID)
+	return err
+}

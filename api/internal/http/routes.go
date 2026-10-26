@@ -11,6 +11,7 @@ import (
 	"whatsapp-api/internal/ai"
 	"whatsapp-api/internal/config"
 	"whatsapp-api/internal/hub"
+	"whatsapp-api/internal/media"
 	"whatsapp-api/internal/provision"
 	"whatsapp-api/internal/store"
 	"whatsapp-api/internal/wa"
@@ -26,6 +27,8 @@ type Deps struct {
 	AI    *ai.Client
 	// Provision registers trial accounts in the product apps; nil means trials use the registration link.
 	Provision *provision.Client
+	// Media saves customers' images and voice notes to disk; nil means they are only fetched from Meta on demand.
+	Media *media.Store
 }
 
 // NewRouter is the ONE place that registers every route.

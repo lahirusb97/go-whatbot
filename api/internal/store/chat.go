@@ -327,3 +327,15 @@ func (s *Store) MarkRead(convID int64) error {
 	_, err := s.DB.Exec(`UPDATE conversations SET unread_count = 0 WHERE id = $1`, convID)
 	return err
 }
+
+// GetMessage returns one message by id (sql.ErrNoRows when it does not exist).
+func (s *Store) GetMessage(id int64) (Message, error) {
+	var m Message
+	var body string
+	err := s.DB.QueryRow(
+		`SELECT id, COALESCE(wamid, ''), conversation_id, direction, type, body, status, COALESCE(error, ''), created_at
+		 FROM messages WHERE id = $1`, id,
+	).Scan(&m.ID, &m.WAMID, &m.ConversationID, &m.Direction, &m.Type, &body, &m.Status, &m.Error, &m.CreatedAt)
+	m.Body = json.RawMessage(body)
+	return m, err
+}

@@ -31,6 +31,10 @@ sudo rm -rf "$APP_DIR/knowledge"
 sudo cp -r "$REPO/api/knowledge" "$APP_DIR/knowledge"
 sudo chmod -R a+rX "$APP_DIR/knowledge"
 
+echo "==> systemd unit"   # picks up changes such as StateDirectory (where saved media lives)
+sed -e "s#__APP_DIR__#$APP_DIR#g" "$REPO/deploy/whatsapp.service" | sudo tee /etc/systemd/system/whatsapp.service >/dev/null
+sudo systemctl daemon-reload
+
 echo "==> Restart"
 sudo systemctl restart whatsapp
 PORT=$(sed -n 's/^PORT=//p' "$ENV_SRC" | tail -n1)

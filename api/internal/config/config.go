@@ -23,6 +23,9 @@ type Config struct {
 	AdminPassword   string
 	// Customer memory: summarise a chat after this many idle minutes (0 turns memory off);
 	// delete raw webhook payloads older than this many days (0 keeps them forever).
+	// MediaDir holds saved customer images and voice notes. Under systemd it is the unit's state
+	// directory, which stays writable although the rest of the disk is read-only to the service.
+	MediaDir             string
 	MemoryIdleMinutes    int
 	WebhookRetentionDays int
 	// Trial registration from the chat: each product app's provisioning endpoint and its key.
@@ -51,6 +54,7 @@ func Load() Config {
 		AdminEmail:      get("ADMIN_EMAIL", ""),
 		AdminPassword:   get("ADMIN_PASSWORD", ""),
 
+		MediaDir:             mediaDir(),
 		MemoryIdleMinutes:    getInt("MEMORY_IDLE_MINUTES", 120),
 		WebhookRetentionDays: getInt("WEBHOOK_RETENTION_DAYS", 60),
 
@@ -73,4 +77,14 @@ func getInt(key string, def int) int {
 		return v
 	}
 	return def
+}
+
+func mediaDir() string {
+	if v := os.Getenv("MEDIA_DIR"); v != "" {
+		return v
+	}
+	if st := os.Getenv("STATE_DIRECTORY"); st != "" { // set by systemd (StateDirectory=)
+		return st + "/media"
+	}
+	return "data/media"
 }

@@ -19,6 +19,7 @@ export const endpoints = {
     register: (id: string | number) => `${API}/conversations/${id}/register`,
   },
   messages: `${API}/messages`,
+  messageMedia: (id: string | number) => `${API}/messages/${id}/media`,
   templates: `${API}/templates`,
   events: `${API}/events`,
   suggestions: {

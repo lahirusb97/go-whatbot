@@ -1,5 +1,7 @@
 .env
 api/data/
+# Saved customer images and voice notes (default MEDIA_DIR is api/data/media)
+**/data/media/
 bin/
 node_modules/
 web/dist/

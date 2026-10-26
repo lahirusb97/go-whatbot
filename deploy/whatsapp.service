@@ -18,6 +18,9 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+# Writable /var/lib/whatsapp for saved images and voice notes (the rest of the disk is read-only).
+StateDirectory=whatsapp
+StateDirectoryMode=0750
 
 [Install]
 WantedBy=multi-user.target

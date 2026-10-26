@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"whatsapp-api/internal/hub"
+	"whatsapp-api/internal/media"
 	"whatsapp-api/internal/store"
 	"whatsapp-api/internal/wa"
 )
@@ -103,6 +104,9 @@ func (d Deps) processValue(v wa.Value) error {
 		}
 		if inserted {
 			d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: msg.ConversationID})
+			if media.Kind(c.Type) && c.MediaID != "" {
+				go d.saveMedia(msg.ID, c.Type, c.MediaID, c.Mime) // Meta needs a fast 200
+			}
 			lang, ok := langByButton[c.ReplyID]
 			if !ok && c.Type == "text" {
 				lang = languageFromText(c.Text)
