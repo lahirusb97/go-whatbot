@@ -49,7 +49,11 @@ func (d Deps) sendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msg, err := d.deliverText(r.Context(), conv, in.Text)
+	agent := ""
+	if c, ok := r.Context().Value(ctxKey{}).(*claims); ok {
+		agent = c.Email
+	}
+	msg, err := d.deliverTextAs(r.Context(), conv, in.Text, store.SenderAgent, agent)
 	if err != nil && msg.ID == 0 {
 		d.serverError(w, err)
 		return
@@ -65,6 +69,12 @@ func (d Deps) sendMessage(w http.ResponseWriter, r *http.Request) {
 // deliverText sends text to the customer, stores it (failed sends too) and notifies the UI.
 // When the send fails but the row was stored, it returns the stored message and the send error.
 func (d Deps) deliverText(ctx context.Context, conv store.Conversation, text string) (store.Message, error) {
+	return d.deliverTextAs(ctx, conv, text, store.SenderBot, "")
+}
+
+// deliverTextAs is deliverText with the sender recorded: store.SenderAI, SenderAgent (with the
+// staff email) or SenderBot for scripted texts.
+func (d Deps) deliverTextAs(ctx context.Context, conv store.Conversation, text, sender, agent string) (store.Message, error) {
 	wamid, sendErr := d.WA.SendText(ctx, conv.WAID, text)
 	status, errText := "sent", ""
 	if sendErr != nil {
@@ -72,7 +82,7 @@ func (d Deps) deliverText(ctx context.Context, conv store.Conversation, text str
 		d.Log.Error("send message", "conversation", conv.ID, "err", sendErr)
 	}
 
-	msg, err := d.Store.SaveOutbound(conv.ID, wamid, "text", store.Body{Text: text}, status, errText)
+	msg, err := d.Store.SaveOutboundAs(conv.ID, wamid, "text", store.Body{Text: text}, status, errText, sender, agent)
 	if err != nil {
 		return store.Message{}, err
 	}

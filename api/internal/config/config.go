@@ -1,6 +1,9 @@
 package config
 
-import "os"
+import (
+	"os"
+	"strconv"
+)
 
 type Config struct {
 	Port            string
@@ -18,6 +21,10 @@ type Config struct {
 	AIMode          string
 	AdminEmail      string
 	AdminPassword   string
+	// Customer memory: summarise a chat after this many idle minutes (0 turns memory off);
+	// delete raw webhook payloads older than this many days (0 keeps them forever).
+	MemoryIdleMinutes    int
+	WebhookRetentionDays int
 	// Trial registration from the chat: each product app's provisioning endpoint and its key.
 	// A product with no key keeps sending its registration link instead.
 	OpticalProvisionURL string
@@ -44,6 +51,9 @@ func Load() Config {
 		AdminEmail:      get("ADMIN_EMAIL", ""),
 		AdminPassword:   get("ADMIN_PASSWORD", ""),
 
+		MemoryIdleMinutes:    getInt("MEMORY_IDLE_MINUTES", 120),
+		WebhookRetentionDays: getInt("WEBHOOK_RETENTION_DAYS", 60),
+
 		OpticalProvisionURL: get("OPTICAL_PROVISION_URL", "https://app.eyevixa.com/api/provision"),
 		OpticalProvisionKey: get("OPTICAL_PROVISION_KEY", ""),
 		ClinicProvisionURL:  get("CLINIC_PROVISION_URL", "https://myclinic.eyevixa.com/api/provision"),
@@ -53,6 +63,13 @@ func Load() Config {
 
 func get(key, def string) string {
 	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func getInt(key string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil && v >= 0 {
 		return v
 	}
 	return def

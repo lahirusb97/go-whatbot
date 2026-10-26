@@ -19,6 +19,7 @@ import (
 	"whatsapp-api/internal/provision"
 	"whatsapp-api/internal/store"
 	"whatsapp-api/internal/wa"
+	"whatsapp-api/internal/worker"
 )
 
 func main() {
@@ -70,6 +71,20 @@ func main() {
 			CanRegister: prov.Enabled},
 		WA:        &wa.Client{Version: cfg.WAAPIVersion, PhoneNumberID: cfg.WAPhoneNumberID, Token: cfg.WAAccessToken},
 		Provision: prov,
+	}
+
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	defer stopWorker()
+	if cfg.MemoryIdleMinutes > 0 || cfg.WebhookRetentionDays > 0 {
+		mem := &worker.Memory{
+			Store: st, Log: log, AI: deps.AI,
+			IdleFor:          time.Duration(cfg.MemoryIdleMinutes) * time.Minute,
+			WebhookRetention: time.Duration(cfg.WebhookRetentionDays) * 24 * time.Hour,
+		}
+		if cfg.MemoryIdleMinutes == 0 {
+			mem.AI = nil // memory off: only the cleanup runs
+		}
+		go mem.Run(workerCtx)
 	}
 
 	srv := &http.Server{

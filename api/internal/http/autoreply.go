@@ -186,21 +186,38 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 	if len(history) == 0 {
 		return
 	}
+	if mem, ok := d.memoryTurn(convID); ok {
+		history = append([]ai.Turn{mem}, history...)
+	}
+	aiStart := time.Now()
 	ans, usage, err := d.AI.Reply(ctx, history, lang, product)
+	run := store.AIRun{
+		ConversationID: convID, Model: d.AI.ModelFor(lang), PromptVersion: ai.PromptVersion,
+		PromptTokens: usage.Prompt, CachedTokens: usage.Cached, CompletionTokens: usage.Completion,
+		LatencyMS: int(time.Since(aiStart).Milliseconds()),
+	}
 	if err != nil {
 		d.Log.Error("auto-reply: openai", "conversation", convID, "err", err)
+		run.Outcome, run.Error = "error", err.Error()
+		d.recordRun(run)
 		return
 	}
 	if ans.AskLanguage {
+		run.Outcome = "ask_language"
+		d.recordRun(run)
 		d.askLanguage(ctx, conv)
 		return
 	}
 	if ans.AskProduct {
+		run.Outcome = "ask_product"
+		d.recordRun(run)
 		d.sendProductPicker(ctx, conv, lang)
 		d.Log.Info("auto-reply: ask_product", "conversation", convID, "lang", lang, "product", product)
 		return
 	}
 	if ans.Register != nil {
+		run.Outcome = "register_trial"
+		d.recordRun(run)
 		d.registerTrial(ctx, conv, lang, product, *ans.Register)
 		d.Log.Info("auto-reply: register_trial", "conversation", convID, "lang", lang, "product", product,
 			"promptTokens", usage.Prompt, "cachedTokens", usage.Cached, "replyTokens", usage.Completion)
@@ -217,12 +234,24 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		case <-ctx.Done():
 		}
 	}
-	if _, err := d.deliverText(ctx, conv, reply); err != nil {
+	msg, err := d.deliverTextAs(ctx, conv, reply, store.SenderAI, "")
+	run.Outcome, run.MessageID = "text", msg.ID
+	if err != nil {
+		run.Error = err.Error()
+	}
+	d.recordRun(run)
+	if err != nil {
 		d.Log.Error("auto-reply: send", "conversation", convID, "err", err)
 		return
 	}
 	d.Log.Info("auto-reply: sent", "conversation", convID, "lang", lang, "product", product,
 		"promptTokens", usage.Prompt, "cachedTokens", usage.Cached, "replyTokens", usage.Completion)
+}
+
+func (d Deps) recordRun(r store.AIRun) {
+	if err := d.Store.RecordAIRun(r); err != nil {
+		d.Log.Warn("auto-reply: record ai run", "conversation", r.ConversationID, "err", err)
+	}
 }
 
 // askLanguage sends the English / Sinhala buttons. If the customer types instead of tapping,

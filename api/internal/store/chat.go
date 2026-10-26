@@ -96,8 +96,8 @@ func (s *Store) IngestInbound(in InboundMessage) (msg Message, inserted bool, er
 
 	var id int64
 	err = tx.QueryRow(
-		`INSERT INTO messages (wamid, conversation_id, direction, type, body, status, created_at)
-		 VALUES ($1, $2, 'in', $3, $4, 'received', $5)
+		`INSERT INTO messages (wamid, conversation_id, direction, type, body, status, created_at, sender)
+		 VALUES ($1, $2, 'in', $3, $4, 'received', $5, 'customer')
 		 ON CONFLICT(wamid) DO NOTHING
 		 RETURNING id`,
 		in.WAMID, convID, in.Type, string(body), in.Timestamp,
@@ -134,8 +134,20 @@ func conversationFor(tx *sql.Tx, contactID int64) (int64, error) {
 	return id, err
 }
 
-// SaveOutbound stores a message we sent (or tried to send).
+// Senders of outbound messages, stored in messages.sender.
+const (
+	SenderBot   = "bot"   // scripted menu, product and trial texts
+	SenderAI    = "ai"    // model-written reply
+	SenderAgent = "agent" // staff typing in the inbox
+)
+
+// SaveOutbound stores a scripted message we sent (or tried to send).
 func (s *Store) SaveOutbound(convID int64, wamid, typ string, body Body, status, errText string) (Message, error) {
+	return s.SaveOutboundAs(convID, wamid, typ, body, status, errText, SenderBot, "")
+}
+
+// SaveOutboundAs is SaveOutbound with the sender recorded; agent is the staff email for SenderAgent.
+func (s *Store) SaveOutboundAs(convID int64, wamid, typ string, body Body, status, errText, sender, agent string) (Message, error) {
 	now := time.Now().Unix()
 	b, _ := json.Marshal(body)
 	var wm any
@@ -155,10 +167,10 @@ func (s *Store) SaveOutbound(convID int64, wamid, typ string, body Body, status,
 
 	var id int64
 	err = tx.QueryRow(
-		`INSERT INTO messages (wamid, conversation_id, direction, type, body, status, error, created_at)
-		 VALUES ($1, $2, 'out', $3, $4, $5, $6, $7)
+		`INSERT INTO messages (wamid, conversation_id, direction, type, body, status, error, created_at, sender, agent)
+		 VALUES ($1, $2, 'out', $3, $4, $5, $6, $7, $8, NULLIF($9, ''))
 		 RETURNING id`,
-		wm, convID, typ, string(b), status, errv, now,
+		wm, convID, typ, string(b), status, errv, now, sender, agent,
 	).Scan(&id)
 	if err != nil {
 		return Message{}, err
@@ -184,12 +196,14 @@ func (s *Store) UpdateStatus(wamid, status, errText string) (int64, error) {
 	}
 	var convID int64
 	err := s.DB.QueryRow(
-		`UPDATE messages SET status = $1::text, error = COALESCE($3::text, error)
+		`UPDATE messages SET status = $1::text, error = COALESCE($3::text, error),
+		   delivered_at = COALESCE(delivered_at, CASE WHEN $1::text IN ('delivered', 'read') THEN $4::bigint END),
+		   read_at = COALESCE(read_at, CASE WHEN $1::text = 'read' THEN $4::bigint END)
 		 WHERE wamid = $2 AND direction = 'out'
 		   AND (CASE status WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 4 END)
 		     < (CASE $1::text WHEN 'queued' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 4 END)
 		 RETURNING conversation_id`,
-		status, wamid, errv,
+		status, wamid, errv, time.Now().Unix(),
 	).Scan(&convID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
