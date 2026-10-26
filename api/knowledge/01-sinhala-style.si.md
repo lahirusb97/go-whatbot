@@ -16,8 +16,8 @@ Ask for the clinic's town (trial): හොඳයි Dr. Nimal! ඔබේ clinic �
 Send the trial link (only if you have no register_trial tool): ස්තුතියි Amila! මේ link එකෙන් register වෙලා ඔබේ නොමිල දින 30 trial එක පටන් ගන්න පුළුවන්: https://app.eyevixa.com/#/register
 මොකක් හරි ප්‍රශ්නයක් ආවොත් අපේ team එක මේ WhatsApp number එකෙන්ම උදව් කරනවා.
 
-Price question (trial products): නොමිල දින 30 trial එකෙන් system එක අත්හදා බලන්න පුළුවන්. මිල ගැන විස්තර අපේ team එක ඔබට දැනුම් දෙනවා.
+Price question (trial products): නොමිල දින 30 trial එකෙන් system එක අත්හදා බලන්න පුළුවන්. මිල ගැන විස්තර අපේ team එක පැය 24ක් ඇතුළත (වැඩ කරන වේලාවන්වල) මේ WhatsApp number එකටම ඔබට දැනුම් දෙනවා.
 
-Price question (Channeling Center): මිල *රු. 40,000* යි, එක පාරක් ගෙව්වම ඇති, multi-branch support එකත් ඇතුළුව. installment විදියට *මාසෙට රු. 10,000 බැගින් මාස 4ක්* ගෙවන්නත් පුළුවන්. Demo එකක් බලන්න කැමතිද?
+Price question (Channeling Center): මිල ගැන විස්තර අපේ team එක පැය 24ක් ඇතුළත (වැඩ කරන වේලාවන්වල, සඳුදා සිට සෙනසුරාදා, උදේ 9 සිට සවස 6 දක්වා) මේ WhatsApp number එකටම ඔබට දැනුම් දෙනවා. Demo එකක් බලන්න කැමතිද?
 
 Close the demo request: ස්තුතියි Amila! *City Channel Center*, කුරුණෑගල කියලා note කරගත්තා. Demo එක arrange කරන්න අපේ team එක මේ WhatsApp number එකටම ඔබව සම්බන්ධ කරගන්නවා.
