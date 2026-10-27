@@ -99,15 +99,13 @@ export default function RegisterDialog({
   const [language, setLanguage] = useState<'en' | 'si'>('en')
   const [name, setName] = useState(() => cleanName(contactName))
   const [businessName, setBusinessName] = useState('')
-  const [address, setAddress] = useState('')
   const [mobile, setMobile] = useState(() => localMobile(waId))
   const [result, setResult] = useState<RegisterResult | null>(null)
   const [copied, setCopied] = useState(false)
 
   const products = options.data ?? []
   const selected = products.some((p) => p.id === product) ? product : ''
-  const needsAddress = selected === 'clinic'
-  const canSubmit = selected && name.trim() && businessName.trim() && (!needsAddress || address.trim())
+  const canSubmit = selected && name.trim() && businessName.trim()
 
   const change = (o: boolean) => {
     if (!o) {
@@ -123,7 +121,7 @@ export default function RegisterDialog({
   const submit = (send: boolean) => {
     if (!canSubmit) return
     register.mutate(
-      { product: selected, language, name, businessName, address, mobile: mobile.trim(), send },
+      { product: selected, language, name, businessName, mobile: mobile.trim(), send },
       { onSuccess: setResult },
     )
   }
@@ -209,13 +207,10 @@ export default function RegisterDialog({
             <Field id="reg-name" label="Owner name" value={name} onChange={(e) => setName(e.target.value)} />
             <Field
               id="reg-business"
-              label={selected === 'clinic' ? 'Clinic name' : 'Shop name'}
+              label="Shop name"
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
             />
-            {needsAddress && (
-              <Field id="reg-address" label="Town or city" value={address} onChange={(e) => setAddress(e.target.value)} />
-            )}
             <Field
               id="reg-mobile"
               label="Sign-in mobile"

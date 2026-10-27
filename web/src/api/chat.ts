@@ -79,7 +79,6 @@ export interface RegisterInput {
   language: 'en' | 'si'
   name: string
   businessName: string
-  address: string
   mobile: string
   send: boolean
 }

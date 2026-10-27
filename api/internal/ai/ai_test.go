@@ -98,9 +98,9 @@ func TestRegisterToolOfferedOnlyForTrialProducts(t *testing.T) {
 		io.WriteString(w, `{"choices":[{"message":{"content":"ok"}}]}`)
 	}))
 	defer srv.Close()
-	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m", CanRegister: func(p string) bool { return p == "clinic" }}
+	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m", CanRegister: func(p string) bool { return p == "optical" }}
 
-	for product, want := range map[string]bool{"clinic": true, "": true, "optical": false, "channeling": false} {
+	for product, want := range map[string]bool{"optical": true, "": true, "channeling": false} {
 		if _, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", product); err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,7 @@ func TestRegisterToolOfferedOnlyForTrialProducts(t *testing.T) {
 		}
 	}
 	c.CanRegister = nil
-	c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", "clinic")
+	c.Reply(context.Background(), []Turn{{Role: "user", Text: "Hi"}}, "en", "optical")
 	if strings.Contains(got, `"register_trial"`) {
 		t.Error("no CanRegister: register tool must not be offered")
 	}
@@ -133,16 +133,16 @@ func TestReplyReturnsAskProduct(t *testing.T) {
 
 func TestReplyReturnsRegistration(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"register_trial","arguments":"{\"product\":\"clinic\",\"name\":\"Dr Nimal\",\"business_name\":\"Nimal Clinic\",\"address\":\"Kandy\"}"}}]}}]}`)
+		io.WriteString(w, `{"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"register_trial","arguments":"{\"product\":\"optical\",\"name\":\"Amila\",\"business_name\":\"City Opticals\"}"}}]}}]}`)
 	}))
 	defer srv.Close()
 	c := &Client{BaseURL: srv.URL, APIKey: "k", Model: "m", CanRegister: func(string) bool { return true }}
 
-	ans, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "Kandy"}}, "en", "clinic")
+	ans, _, err := c.Reply(context.Background(), []Turn{{Role: "user", Text: "City Opticals"}}, "en", "optical")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Registration{Product: "clinic", Name: "Dr Nimal", BusinessName: "Nimal Clinic", Address: "Kandy"}
+	want := Registration{Product: "optical", Name: "Amila", BusinessName: "City Opticals"}
 	if ans.Register == nil || *ans.Register != want || ans.Text != "" {
 		t.Fatalf("answer = %+v", ans)
 	}

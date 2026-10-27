@@ -123,11 +123,7 @@ func (d Deps) processValue(v wa.Value) error {
 				}
 			}
 			if c.Type == "text" {
-				product := productFromText(c.Text)
-				if ambiguousChanneling(c.Text) {
-					product = "" // forget an earlier guess: the picker asks which software they mean
-				}
-				if product != "" || ambiguousChanneling(c.Text) {
+				if product := productFromText(c.Text); product != "" {
 					if err := d.Store.SetProduct(msg.ConversationID, product); err != nil {
 						return err
 					}

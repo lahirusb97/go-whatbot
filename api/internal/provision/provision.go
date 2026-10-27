@@ -1,5 +1,5 @@
 // Package provision registers a customer's free trial account in the product's own app
-// (Eyevixa Optical or Personal Doctor Clinic) and gets back a one-time sign-in link,
+// (Eyevixa Optical) and gets back a one-time sign-in link,
 // so the customer never has to fill in a form, a user name or a password.
 package provision
 
@@ -18,26 +18,23 @@ import (
 // Products that have a trial account to register. Channeling Center has no trial (demo only).
 const (
 	Optical = "optical"
-	Clinic  = "clinic"
 )
 
 // Target is one app's provisioning endpoint and the key it expects.
 type Target struct {
-	URL string // e.g. https://myclinic.eyevixa.com/api/provision
+	URL string // e.g. https://app.eyevixa.com/api/provision
 	Key string
 }
 
 type Client struct {
 	Optical Target
-	Clinic  Target
 	HTTP    *http.Client
 }
 
 // Details is what the assistant collected in the chat.
 type Details struct {
-	Name         string // the owner's / doctor's name
-	BusinessName string // shop or clinic name
-	Address      string // town or city; required for clinics
+	Name         string // the owner's name
+	BusinessName string // shop name
 	// NewOnly: the mobile is not the customer's own WhatsApp number, so it may only open a new
 	// account; the app refuses (ErrTaken) instead of sending a link to an existing one.
 	NewOnly bool
@@ -82,8 +79,6 @@ func (c *Client) target(product string) (Target, bool) {
 	switch product {
 	case Optical:
 		return c.Optical, true
-	case Clinic:
-		return c.Clinic, true
 	}
 	return Target{}, false
 }
@@ -126,13 +121,7 @@ func (c *Client) Register(ctx context.Context, product, mobile string, d Details
 	}
 	t, _ := c.target(product)
 
-	// The two apps were written separately and name their fields differently.
-	var payload map[string]any
-	if product == Clinic {
-		payload = map[string]any{"name": d.Name, "mobileNumber": mobile, "clinicName": d.BusinessName, "address": d.Address, "newOnly": d.NewOnly}
-	} else {
-		payload = map[string]any{"name": d.Name, "mobile": mobile, "shop_name": d.BusinessName, "new_only": d.NewOnly}
-	}
+	payload := map[string]any{"name": d.Name, "mobile": mobile, "shop_name": d.BusinessName, "new_only": d.NewOnly}
 	buf, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL, bytes.NewReader(buf))
 	if err != nil {
@@ -140,7 +129,7 @@ func (c *Client) Register(ctx context.Context, product, mobile string, d Details
 	}
 	req.Header.Set("Authorization", "Bearer "+t.Key)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Requested-With", "fetch") // the clinic app's CSRF guard
+	req.Header.Set("X-Requested-With", "fetch") // the app's CSRF guard
 
 	hc := c.HTTP
 	if hc == nil {
@@ -152,8 +141,8 @@ func (c *Client) Register(ctx context.Context, product, mobile string, d Details
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
-	// Both apps answer an already-registered mobile with a "mobileNumber"/"already registered" error
-	// (clinic: 422, optical: 409); only a NewOnly call can get it for an active owner.
+	// The app answers an already-registered mobile with an "already registered" error (409 or 422);
+	// only a NewOnly call can get it for an active owner.
 	if d.NewOnly && (res.StatusCode == http.StatusConflict || res.StatusCode == http.StatusUnprocessableEntity) &&
 		strings.Contains(strings.ToLower(string(body)), "already registered") {
 		return Result{}, ErrTaken

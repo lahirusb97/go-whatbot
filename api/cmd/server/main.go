@@ -70,7 +70,6 @@ func main() {
 
 	prov := &provision.Client{
 		Optical: provision.Target{URL: cfg.OpticalProvisionURL, Key: cfg.OpticalProvisionKey},
-		Clinic:  provision.Target{URL: cfg.ClinicProvisionURL, Key: cfg.ClinicProvisionKey},
 	}
 	deps := apphttp.Deps{
 		Cfg: cfg, Log: log, Store: st, Hub: hub.New(),

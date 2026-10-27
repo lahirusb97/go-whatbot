@@ -37,7 +37,7 @@ export interface Conversation {
   }
 }
 
-export type Product = 'channeling' | 'clinic' | 'optical'
+export type Product = 'channeling' | 'optical'
 
 /** An inbox tab: one product, 'other' (not known yet) or '' (all chats). */
 export type ProductTab = Product | 'other' | ''

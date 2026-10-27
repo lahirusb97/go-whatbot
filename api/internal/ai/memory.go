@@ -41,7 +41,7 @@ You get the customer's known facts (JSON) and a new part of their chat. Reply wi
 {"summary": "...", "facts": {"name": "", "business_name": "", "town": "", "product_interest": "", "stage": "", "notes": ""}}
 - summary: 1-3 plain sentences in English: what the customer wanted, what was answered, anything still open. Empty string if the chat has no real content (only greetings or button taps).
 - facts: only things the customer clearly said. Use "" for anything unknown. Keep known facts unless the customer corrected them.
-- product_interest: optical, channeling or clinic. stage: new, interested, trial_started, or needs_follow_up.
+- product_interest: optical or channeling. stage: new, interested, trial_started, or needs_follow_up.
 - notes: at most one short line (language preference, objection, budget concern). No phone numbers, passwords, links or payment details.`
 
 var numberRun = regexp.MustCompile(`\+?\d[\d\s().-]{6,}\d`)

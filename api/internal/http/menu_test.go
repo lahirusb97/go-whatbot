@@ -23,19 +23,19 @@ func TestMenuTextsAreComplete(t *testing.T) {
 				}
 			}
 		}
-		for _, p := range []string{productOptical, productChanneling, productClinic} {
+		for _, p := range []string{productOptical, productChanneling} {
 			if m.info[p] == "" || m.picked[p] == "" {
 				t.Errorf("%s: missing info/picked text for %s", lang, p)
 			}
 		}
 		for name, s := range map[string]string{
-			"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn, "clinicBtn": m.clinicBtn, "allBtn": m.allBtn,
+			"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn, "allBtn": m.allBtn,
 		} {
 			if n := len([]rune(s)); n > 24 {
 				t.Errorf("%s: %s is %d chars, WhatsApp allows 24 in a list row (20 on a button)", lang, name, n)
 			}
 		}
-		for name, s := range map[string]string{"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn, "clinicBtn": m.clinicBtn} {
+		for name, s := range map[string]string{"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn} {
 			if n := len([]rune(s)); n > 20 {
 				t.Errorf("%s: %s is %d chars, a button title allows 20", lang, name, n)
 			}

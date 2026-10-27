@@ -39,7 +39,6 @@ var languageRule = map[string]string{
 var productRule = map[string]string{
 	"optical":    `The customer asked about the optical software: talk about "Product: Optical" unless they ask about another product.`,
 	"channeling": `The customer asked about the channeling software: talk about "Product: Channeling Center" unless they ask about another product.`,
-	"clinic":     `The customer asked about the clinic software: talk about "Product: Personal Doctor Clinic" unless they ask about another product.`,
 }
 
 type Client struct {
@@ -56,10 +55,9 @@ type Client struct {
 
 // Registration is what the model collected when it calls register_trial.
 type Registration struct {
-	Product      string `json:"product"` // "optical" or "clinic"
+	Product      string `json:"product"` // "optical"
 	Name         string `json:"name"`
 	BusinessName string `json:"business_name"`
-	Address      string `json:"address"`
 	Mobile       string `json:"mobile"` // empty: their WhatsApp number
 }
 
@@ -83,21 +81,20 @@ const askLanguageTool = `{"type":"function","function":{
 // the same button names as the menu, so the model never types the options itself.
 const askProductTool = `{"type":"function","function":{
 "name":"ask_product",
-"description":"Show the customer tap buttons to choose the software: Optical shop, Channel center or My own clinic. Call it whenever you are unsure which one they mean, or what they say does not match the product you are on. Do not write the options in text.",
+"description":"Show the customer tap buttons to choose the software: Optical shop or Channel center. Call it whenever you are unsure which one they mean, or what they say does not match the product you are on. Do not write the options in text.",
 "parameters":{"type":"object","additionalProperties":false,"properties":{}}}}`
 
 // registerTool is sent byte-identical on every call that offers it, so the prompt prefix stays cacheable.
 var registerTool = json.RawMessage(`[{"type":"function","function":{
 "name":"register_trial",
-"description":"Register the customer's free 30-day trial account and send them a one-time link that signs them straight in, with no user name or password. Call it once you have their name and their shop or clinic name (and, for a clinic, its town). Also call it again if the customer asks for a new sign-in link. Never ask for a password or email.",
+"description":"Register the customer's free 7-day trial account and send them a one-time link that signs them straight in, with no user name or password. Call it once you have their name and their shop name. Also call it again if the customer asks for a new sign-in link. Never ask for a password or email.",
 "parameters":{"type":"object","additionalProperties":false,
 "properties":{
-"product":{"type":"string","enum":["optical","clinic"],"description":"optical = Eyevixa Optical; clinic = Personal Doctor Clinic"},
-"name":{"type":"string","description":"The customer's name (for a clinic, the doctor's name)"},
-"business_name":{"type":"string","description":"The optical shop name or the clinic name"},
-"address":{"type":"string","description":"Town or city of the clinic. Required for clinic; empty for optical."},
+"product":{"type":"string","enum":["optical"],"description":"optical = Eyevixa Optical"},
+"name":{"type":"string","description":"The customer's name"},
+"business_name":{"type":"string","description":"The optical shop name"},
 "mobile":{"type":"string","description":"Only if the customer chose a different mobile number to sign in with. Empty to use their WhatsApp number (the default, and always after they confirmed their details)."}},
-"required":["product","name","business_name","address","mobile"]}}}]`)
+"required":["product","name","business_name","mobile"]}}}]`)
 
 // Turn is one message of conversation history. Role is "user" or "assistant".
 type Turn struct {
@@ -113,7 +110,7 @@ type Usage struct {
 // Reply returns the assistant's next step for the given history (oldest first): a message, or,
 // when the model calls register_trial, the details to register.
 // lang is "en", "si" or "" (match the customer's language).
-// product is "optical", "channeling", "clinic" or "" (unknown: the model asks).
+// product is "optical", "channeling" or "" (unknown: the model asks).
 // A failing ModelSI (outage, empty reply) falls back to Model so the customer still gets an answer.
 func (c *Client) Reply(ctx context.Context, history []Turn, lang, product string) (Answer, Usage, error) {
 	if c == nil || c.APIKey == "" {
@@ -134,7 +131,7 @@ func (c *Client) offersRegister(product string) bool {
 		return false
 	}
 	if product == "" {
-		return c.CanRegister("optical") || c.CanRegister("clinic")
+		return c.CanRegister("optical")
 	}
 	return c.CanRegister(product)
 }

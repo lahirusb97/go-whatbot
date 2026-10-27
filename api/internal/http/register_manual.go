@@ -18,7 +18,7 @@ func (d Deps) registerOptions(w http.ResponseWriter, _ *http.Request) {
 		Label string `json:"label"`
 	}
 	opts := []option{}
-	for _, p := range []string{provision.Optical, provision.Clinic} {
+	for _, p := range []string{provision.Optical} {
 		if d.Provision.Enabled(p) {
 			opts = append(opts, option{p, productNames[p]})
 		}
@@ -39,7 +39,6 @@ func (d Deps) registerManual(w http.ResponseWriter, r *http.Request) {
 		Language     string `json:"language"`
 		Name         string `json:"name"`
 		BusinessName string `json:"businessName"`
-		Address      string `json:"address"`
 		Mobile       string `json:"mobile"`
 		Send         bool   `json:"send"`
 	}
@@ -47,16 +46,13 @@ func (d Deps) registerManual(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	in.Name, in.BusinessName, in.Address = strings.TrimSpace(in.Name), strings.TrimSpace(in.BusinessName), strings.TrimSpace(in.Address)
+	in.Name, in.BusinessName = strings.TrimSpace(in.Name), strings.TrimSpace(in.BusinessName)
 	switch {
 	case !d.Provision.Enabled(in.Product):
 		writeError(w, http.StatusBadRequest, "this product can't be registered from here")
 		return
 	case in.Name == "" || in.BusinessName == "":
-		writeError(w, http.StatusBadRequest, "name and shop/clinic name are required")
-		return
-	case in.Product == provision.Clinic && in.Address == "":
-		writeError(w, http.StatusBadRequest, "town or city is required for a clinic")
+		writeError(w, http.StatusBadRequest, "name and shop name are required")
 		return
 	}
 	conv, err := d.Store.GetConversation(id)
@@ -75,7 +71,7 @@ func (d Deps) registerManual(w http.ResponseWriter, r *http.Request) {
 		mobile = m
 	}
 	res, err := d.Provision.Register(r.Context(), in.Product, mobile, provision.Details{
-		Name: in.Name, BusinessName: in.BusinessName, Address: in.Address, NewOnly: mobile != waMobile,
+		Name: in.Name, BusinessName: in.BusinessName, NewOnly: mobile != waMobile,
 	})
 	if errors.Is(err, provision.ErrTaken) {
 		writeError(w, http.StatusConflict, "that mobile number already has an account")

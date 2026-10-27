@@ -24,47 +24,43 @@ type trialText struct {
 	confirmed                             map[string]string // by product
 	// created carries the sign-in details (mobile, password, login page) after the link;
 	// createdNoPassword is for an app that didn't return a password.
-	created, createdNoPassword, existing, needTown, needDetails, failed, taken string
+	created, createdNoPassword, existing, needDetails, failed, taken string
 }
 
 var trialTexts = map[string]trialText{
 	"en": {
-		confirm: "Wonderful! 🎉 Shall I register your free 30-day trial with these details?\nName: *%s*\nMobile: *%s*",
+		confirm: "Wonderful! 🎉 Shall I register your free 7-day trial with these details?\nName: *%s*\nMobile: *%s*",
 		yesBtn:  "Yes, register",
 		noBtn:   "No, change",
 		confirmed: map[string]string{
 			provision.Optical: "Great! I'll register it for *%s* with *%s*. What is the name of your optical shop?",
-			provision.Clinic:  "Great! I'll register it for *%s* with *%s*. What is the name of your clinic?",
 		},
 		changeDetails: "No problem. What name should we use, and which mobile number do you want to sign in with?",
-		created: "🎉 Your free 30-day trial is ready, %s!\nTap this link to open %s. It signs you straight in:\n%s\n" +
+		created: "🎉 Your free 7-day trial is ready, %s!\nTap this link to open %s. It signs you straight in:\n%s\n" +
 			"(The link works once and is valid for 24 hours.)\n\n" +
 			"Your sign-in details for next time:\nMobile: *%s*\nPassword: *%s*\nSign in at: %s",
-		createdNoPassword: "🎉 Your free 30-day trial is ready, %s!\nTap this link to open %s. It signs you straight in, no user name or password needed:\n%s\n" +
+		createdNoPassword: "🎉 Your free 7-day trial is ready, %s!\nTap this link to open %s. It signs you straight in, no user name or password needed:\n%s\n" +
 			"The link works once and is valid for 24 hours. To sign in again later, just message us here and we'll send a new link.",
 		existing:    "Welcome back, %s! Here is your sign-in link for %s, no password needed:\n%s\nThe link works once and is valid for 24 hours.",
-		needTown:    "Which town or city is your clinic in?",
-		needDetails: "Could you tell me your name and the name of your shop or clinic?",
+		needDetails: "Could you tell me your name and the name of your shop?",
 		failed:      "Sorry, we couldn't finish setting up your trial just now. Our team will help you shortly on this WhatsApp number.",
 		taken:       "That mobile number already has an account. Please send a different number, or message us from that number's WhatsApp to get its sign-in link.",
 	},
 	"si": {
-		confirm: "නියමයි! 🎉 මේ විස්තර එක්ක ඔබේ නොමිල දින 30 trial එක register කරන්නද?\nනම: *%s*\nMobile: *%s*",
+		confirm: "නියමයි! 🎉 මේ විස්තර එක්ක ඔබේ නොමිල දින 7 trial එක register කරන්නද?\nනම: *%s*\nMobile: *%s*",
 		yesBtn:  "ඔව්, register කරන්න",
 		noBtn:   "නෑ, වෙනස් කරන්න",
 		confirmed: map[string]string{
 			provision.Optical: "හොඳයි! *%s* නමින්, *%s* number එකෙන් register කරනවා. ඔබේ optical shop එකේ නම මොකක්ද?",
-			provision.Clinic:  "හොඳයි! *%s* නමින්, *%s* number එකෙන් register කරනවා. ඔබේ clinic එකේ නම මොකක්ද?",
 		},
 		changeDetails: "කමක් නෑ. register කරන්න ඕන නම මොකක්ද, login වෙන්න ඕන mobile number එක මොකක්ද?",
-		created: "🎉 ඔබේ නොමිල දින 30 trial එක ready, %s!\nමේ link එක tap කරන්න, %s එකට කෙලින්ම login වෙනවා:\n%s\n" +
+		created: "🎉 ඔබේ නොමිල දින 7 trial එක ready, %s!\nමේ link එක tap කරන්න, %s එකට කෙලින්ම login වෙනවා:\n%s\n" +
 			"(මේ link එක වැඩ කරන්නේ එක පාරයි, පැය 24ක් valid.)\n\n" +
 			"ඊළඟ පාර login වෙන්න ඔබේ විස්තර:\nMobile: *%s*\nPassword: *%s*\nLogin වෙන්න: %s",
-		createdNoPassword: "🎉 ඔබේ නොමිල දින 30 trial එක ready, %s!\nමේ link එක tap කරන්න. user name, password නැතුවම %s එකට කෙලින්ම login වෙනවා:\n%s\n" +
+		createdNoPassword: "🎉 ඔබේ නොමිල දින 7 trial එක ready, %s!\nමේ link එක tap කරන්න. user name, password නැතුවම %s එකට කෙලින්ම login වෙනවා:\n%s\n" +
 			"මේ link එක වැඩ කරන්නේ එක පාරයි, පැය 24ක් valid. පස්සේ ආයෙත් login වෙන්න ඕන නම් මෙතනට message එකක් දාන්න, අපි අලුත් link එකක් එවනවා.",
 		existing:    "ආයුබෝවන් %s! මෙන්න ඔබේ %s login link එක, password ඕන නෑ:\n%s\nමේ link එක වැඩ කරන්නේ එක පාරයි, පැය 24ක් valid.",
-		needTown:    "ඔබේ clinic එක තියෙන්නේ මොන නගරයේද?",
-		needDetails: "ඔබේ නමයි, ඔබේ shop එකේ හෝ clinic එකේ නමයි කියන්න පුළුවන්ද?",
+		needDetails: "ඔබේ නමයි, ඔබේ shop එකේ නමයි කියන්න පුළුවන්ද?",
 		failed:      "සමාවෙන්න, දැන්ම ඔබේ trial එක set up කරන්න බැරි වුණා. අපේ team එක මේ WhatsApp number එකෙන්ම ඉක්මනින් ඔබට උදව් කරනවා.",
 		taken:       "ඒ mobile number එකට දැනටමත් account එකක් තියෙනවා. වෙන number එකක් එවන්න, නැත්නම් ඒ number එකේ WhatsApp එකෙන් message එකක් දාලා login link එක ගන්න.",
 	},
@@ -72,7 +68,6 @@ var trialTexts = map[string]trialText{
 
 var productNames = map[string]string{
 	provision.Optical: "Eyevixa Optical",
-	provision.Clinic:  "Personal Doctor Clinic",
 }
 
 func trialFor(lang string) trialText {
@@ -86,7 +81,7 @@ func trialFor(lang string) trialText {
 // sends them a one-time sign-in link. Missing details are asked for instead of guessed.
 func (d Deps) registerTrial(ctx context.Context, conv store.Conversation, lang, product string, reg ai.Registration) {
 	t := trialFor(lang)
-	reg.Name, reg.BusinessName, reg.Address = strings.TrimSpace(reg.Name), strings.TrimSpace(reg.BusinessName), strings.TrimSpace(reg.Address)
+	reg.Name, reg.BusinessName = strings.TrimSpace(reg.Name), strings.TrimSpace(reg.BusinessName)
 	// A mobile the customer typed (not their WhatsApp number) may only open a new account: the
 	// "existing account gets a link" path is safe only for the Meta-verified WhatsApp number.
 	waMobile := provision.LocalMobile(conv.WAID)
@@ -102,13 +97,10 @@ func (d Deps) registerTrial(ctx context.Context, conv store.Conversation, lang, 
 	case reg.Name == "" || reg.BusinessName == "":
 		d.sendTrialText(ctx, conv, t.needDetails)
 		return
-	case reg.Product == provision.Clinic && reg.Address == "":
-		d.sendTrialText(ctx, conv, t.needTown)
-		return
 	}
 
 	res, err := d.Provision.Register(ctx, reg.Product, mobile, provision.Details{
-		Name: reg.Name, BusinessName: reg.BusinessName, Address: reg.Address, NewOnly: mobile != waMobile,
+		Name: reg.Name, BusinessName: reg.BusinessName, NewOnly: mobile != waMobile,
 	})
 	if errors.Is(err, provision.ErrTaken) {
 		d.sendTrialText(ctx, conv, t.taken)
@@ -159,7 +151,7 @@ func (d Deps) confirmDetails(ctx context.Context, conv store.Conversation, lang,
 
 // detailsConfirmed answers a "yes": the reply names the confirmed name and number, which tells the
 // model (it reads this message in the history) what to pass to register_trial, and asks for the
-// shop or clinic name.
+// shop name.
 func (d Deps) detailsConfirmed(ctx context.Context, conv store.Conversation, lang, product string) {
 	t := trialFor(lang)
 	q, ok := t.confirmed[product]

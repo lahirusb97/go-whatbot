@@ -196,7 +196,7 @@ func TestRestartForgetsEarlierChat(t *testing.T) {
 
 func TestMenuAction(t *testing.T) {
 	for in, want := range map[string]string{
-		"Free 30-day trial": "trial", "නොමිල දින 30 trial": "trial", "trial": "trial",
+		"Free 7-day trial": "trial", "නොමිල දින 7 trial": "trial", "trial": "trial",
 		"Book a demo": "trial", "Demo එකක් ගන්න": "trial",
 		"Software info": "info", "Software විස්තර": "info", "info": "info",
 		"hi": "", "": "", "can I see what is in the free trial please": "",
@@ -337,8 +337,6 @@ func TestAutoReplySkippedWhenWindowClosedOrNotAuto(t *testing.T) {
 func TestProductFromText(t *testing.T) {
 	for text, want := range map[string]string{
 		"Hello! Can I get more info on this channeling software?": productChanneling,
-		"Hi, I want the dispensary management system":             productClinic,
-		"Can I get more info on personal channeling?":             productClinic,
 		"Can I get more info on the optical software?":            productOptical,
 		"price?": "",
 	} {
@@ -386,7 +384,7 @@ func TestAdMessageSetsProduct(t *testing.T) {
 
 func TestProductButtonTitlesFitWhatsApp(t *testing.T) {
 	for lang, m := range menus {
-		for _, title := range []string{m.opticalBtn, m.channelingBtn, m.clinicBtn} {
+		for _, title := range []string{m.opticalBtn, m.channelingBtn} {
 			if title == "" || len([]rune(title)) > 20 {
 				t.Errorf("%s: button title %q must be 1-20 characters", lang, title)
 			}
@@ -399,7 +397,7 @@ func TestUnknownProductIsPickedWithButtons(t *testing.T) {
 	for i, step := range []func(ts int64) []byte{
 		func(ts int64) []byte { return textInbound(ts, "wamid.PB1", "Hello") },                // language buttons
 		func(ts int64) []byte { return buttonReply(ts, "lang_en", "English") },                // product buttons
-		func(ts int64) []byte { return buttonReply(ts, pickClinic, menus["en"].clinicBtn) },   // menu
+		func(ts int64) []byte { return buttonReply(ts, pickOptical, menus["en"].opticalBtn) }, // menu
 		func(ts int64) []byte { return buttonReply(ts, menuButtonInfo, menus["en"].infoBtn) }, // info + trial button
 	} {
 		body := step(time.Now().Unix())
@@ -415,8 +413,8 @@ func TestUnknownProductIsPickedWithButtons(t *testing.T) {
 			}
 		}
 	}
-	if p, _ := st.Product(1); p != productClinic {
-		t.Fatalf("product = %q, want clinic", p)
+	if p, _ := st.Product(1); p != productOptical {
+		t.Fatalf("product = %q, want optical", p)
 	}
 	if oaiCalls.Load() != 0 {
 		t.Fatalf("picking a product with buttons must not call the model: openai=%d", oaiCalls.Load())

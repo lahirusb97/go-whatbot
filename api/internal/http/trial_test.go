@@ -207,7 +207,7 @@ func TestConfirmDetailsThenRegister(t *testing.T) {
 
 func TestConfirmAnswer(t *testing.T) {
 	asked := []store.Message{
-		{Direction: "out", Type: "interactive", Body: json.RawMessage(`{"text":"Wonderful! 🎉 Shall I register your free 30-day trial with these details?\nName: *N*"}`)},
+		{Direction: "out", Type: "interactive", Body: json.RawMessage(`{"text":"Wonderful! 🎉 Shall I register your free 7-day trial with these details?\nName: *N*"}`)},
 		{Direction: "in", Type: "text"},
 	}
 	other := []store.Message{{Direction: "out", Type: "text", Body: json.RawMessage(`{"text":"hi"}`)}, {Direction: "in", Type: "text"}}
