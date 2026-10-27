@@ -60,7 +60,7 @@ var menus = map[string]menuText{
 		menu:            "Great! How can we help you today?",
 		productQuestion: "Which Eyevixa software do you need? 👇\nPlease tap one below.",
 		picked: map[string]string{
-			productOptical:    "You chose *Eyevixa Optical* (optical shops and eye clinics). It comes with a free 7-day trial.",
+			productOptical:    "We have a 7-day trial for the Optical system.",
 			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; you get a live demo link instead.",
 			productHotel:      "You chose *Hotel Management* software (hotels, resorts and guest houses). Our team will walk you through it.",
 		},
@@ -107,7 +107,7 @@ var menus = map[string]menuText{
 		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
 		productQuestion: "ඔබට ඕන Eyevixa software එක මොකක්ද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
 		picked: map[string]string{
-			productOptical:    "ඔබ තෝරගත්තේ *Eyevixa Optical* (optical shops සහ eye clinics). මේකට නොමිල දින 7 trial එකක් තියෙනවා.",
+			productOptical:    "Optical system එකට නොමිල දින 7 trial එකක් තියෙනවා.",
 			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, ඒ වෙනුවට live demo link එකක් දෙනවා.",
 			productHotel:      "ඔබ තෝරගත්තේ *Hotel Management* software (hotels, resorts සහ guest houses). අපේ team එක ඔබට ඒක පැහැදිලි කරලා දෙනවා.",
 		},
