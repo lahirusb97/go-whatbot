@@ -29,9 +29,9 @@ func mountConversations(d Deps) func(chi.Router) {
 func (d Deps) listConversations(w http.ResponseWriter, r *http.Request) {
 	product := r.URL.Query().Get("product")
 	switch product {
-	case "", productOptical, productChanneling, store.ProductOther:
+	case "", productOptical, productChanneling, productHotel, store.ProductOther:
 	default:
-		writeError(w, http.StatusBadRequest, "product must be optical, channeling or other")
+		writeError(w, http.StatusBadRequest, "product must be optical, channeling, hotel or other")
 		return
 	}
 	list, err := d.Store.ListConversations(r.URL.Query().Get("q"), product)

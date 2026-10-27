@@ -32,7 +32,7 @@ func (s *Store) MarkLanguageAsked(convID int64) error {
 	return err
 }
 
-// Product is the software the customer asked about ("optical", "channeling"), or "".
+// Product is the software the customer asked about ("optical", "channeling", "hotel"), or "".
 func (s *Store) Product(convID int64) (string, error) {
 	var p string
 	err := s.DB.QueryRow(`SELECT product FROM conversation_prefs WHERE conversation_id = $1`, convID).Scan(&p)

@@ -1,5 +1,53 @@
 # Deploying a Go API + static web app to a single VPS
 
+## QUICK ANSWER: release the WhatsApp bot (read this first)
+
+This project's server: repo at `/var/www/go-whatbot`, installed to `/opt/whatsapp`, service `whatsapp`, port 8090.
+
+**1. On your laptop: commit and push** (the server can only pull what is on GitHub).
+```bash
+git add -A && git commit -m "your message" && git push
+```
+
+**2. On the server: pull, build and restart** (run as `ubuntu`, NOT with sudo, NOT as `./release.sh`):
+```bash
+cd /var/www/go-whatbot
+bash deploy/release.sh
+```
+It does: `git pull` -> `npm ci` + web build -> copy web to `/opt/whatsapp/web` -> `deploy/backend.sh`
+(Go build, keep old binary as `server.prev`, copy `knowledge/`, copy the repo's `.env` to `/opt/whatsapp/.env`,
+restart, health check). It ends with `deployed OK`.
+
+**Backend only** (no web change, faster): `bash deploy/backend.sh`
+
+**3. Check it worked:**
+```bash
+systemctl status whatsapp --no-pager
+sudo journalctl -u whatsapp -n 50 --no-pager
+curl http://127.0.0.1:8090/healthz
+```
+
+**Roll back if it is broken:**
+```bash
+cd /opt/whatsapp/bin && sudo mv server server.bad && sudo mv server.prev server && sudo systemctl restart whatsapp
+```
+
+### Errors we have hit
+| Error | Cause | Fix |
+|---|---|---|
+| `sudo: cannot execute ... Permission denied` | script file is not executable, and it must not run under sudo anyway | `bash deploy/release.sh` (no sudo, no `./`). After the chmod commit is pulled, `./deploy/release.sh` also works |
+| `run without sudo: bash deploy/release.sh` | you used sudo | drop the `sudo` |
+| `npm not found` | Node comes from nvm and is not loaded | `. ~/.nvm/nvm.sh` then run again |
+| `.env` not found / old settings in effect | `backend.sh` copies `/var/www/go-whatbot/.env` (or `.env.production`) over `/opt/whatsapp/.env` | edit the `.env` in the repo folder on the server, then release again |
+| `git pull` refuses (not fast-forward / local changes) | someone edited files on the server | `git -C /var/www/go-whatbot status`, discard or commit them, run again |
+| `API did not answer` | app crashed on start | `sudo journalctl -u whatsapp -n 50`, fix, or roll back (above) |
+| Changed code is not live | change was not pushed | commit + `git push` first, check with `git log -1` on the server |
+
+Settings change only (no code): edit `.env` in `/var/www/go-whatbot`, then `bash deploy/backend.sh`.
+Database migrations (`api/migrations/*.sql`) run automatically when the API starts.
+
+---
+
 A reusable recipe, taken from this project's `deploy/` folder. It puts a Go backend and a built
 frontend (React/Vite or any static site) behind **nginx + HTTPS**, runs the backend under
 **systemd**, and updates with one command.
@@ -160,7 +208,9 @@ curl -s https://app.example.com/healthz
 
 On your laptop: commit and push. On the server:
 ```bash
-cd /var/local/<app> && sudo bash deploy/update.sh
+cd /var/local/<app> && sudo bash deploy/update.sh      # full: also redoes nginx + HTTPS
+# or, for this WhatsApp bot (no sudo, see QUICK ANSWER at the top):
+cd /var/www/go-whatbot && bash deploy/release.sh
 ```
 
 ## 5. Operations cheat sheet

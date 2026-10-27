@@ -23,7 +23,7 @@ func TestMenuTextsAreComplete(t *testing.T) {
 				}
 			}
 		}
-		for _, p := range []string{productOptical, productChanneling} {
+		for _, p := range []string{productOptical, productChanneling, productHotel} {
 			if m.info[p] == "" || m.picked[p] == "" {
 				t.Errorf("%s: missing info/picked text for %s", lang, p)
 			}

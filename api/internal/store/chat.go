@@ -45,7 +45,7 @@ type Conversation struct {
 	LastInboundAt int64        `json:"lastInboundAt"`
 	WindowOpen    bool         `json:"windowOpen"`
 	Last          *LastMessage `json:"lastMessage,omitempty"`
-	// Product the customer asked about ("optical", "channeling"), "" when not known yet.
+	// Product the customer asked about ("optical", "channeling", "hotel"), "" when not known yet.
 	Product string `json:"product"`
 }
 
@@ -220,7 +220,7 @@ func (s *Store) SaveWebhookEvent(payload []byte) error {
 const ProductOther = "other"
 
 // ListConversations returns the latest 200 chats matching q (name or number). product narrows them to
-// one product's chats ("optical", "channeling"), ProductOther to unknown ones, "" to all.
+// one product's chats ("optical", "channeling", "hotel"), ProductOther to unknown ones, "" to all.
 func (s *Store) ListConversations(q, product string) ([]Conversation, error) {
 	rows, err := s.DB.Query(
 		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0),

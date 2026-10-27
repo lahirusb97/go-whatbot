@@ -338,6 +338,7 @@ func TestProductFromText(t *testing.T) {
 	for text, want := range map[string]string{
 		"Hello! Can I get more info on this channeling software?": productChanneling,
 		"Can I get more info on the optical software?":            productOptical,
+		"Hi, I want your hotel management system":                 productHotel,
 		"price?": "",
 	} {
 		if got := productFromText(text); got != want {

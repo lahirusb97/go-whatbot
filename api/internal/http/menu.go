@@ -22,10 +22,11 @@ const (
 	pickAll        = "pick_all"
 	pickOptical    = "pick_optical"
 	pickChanneling = "pick_channeling"
+	pickHotel      = "pick_hotel"
 )
 
 var productByButton = map[string]string{
-	pickOptical: productOptical, pickChanneling: productChanneling,
+	pickOptical: productOptical, pickChanneling: productChanneling, pickHotel: productHotel,
 }
 
 // menuText holds the fixed (no OpenAI call) wording of the menu flow, per language.
@@ -33,17 +34,19 @@ type menuText struct {
 	menu, infoFollowUp, trialStart string
 	// productQuestion asks which software the customer wants; the three buttons answer it
 	// (WhatsApp limits button titles to 20 characters).
-	productQuestion           string
-	opticalBtn, channelingBtn string
+	productQuestion                     string
+	opticalBtn, channelingBtn, hotelBtn string
 	// The product list: allBtn shows every product's details; *Desc are the one-line row captions.
-	allBtn, openList            string
-	opticalDesc, channelingDesc string
-	allDesc                     string
+	allBtn, openList                       string
+	opticalDesc, channelingDesc, hotelDesc string
+	allDesc                                string
 	// picked confirms the software the customer chose (before the menu), per product.
 	picked                        map[string]string
 	trialBtn, infoBtn, restartBtn string
 	// Channeling Center has no trial: its customers book a demo instead.
 	demoBtn, demoFollowUp, demoStart string
+	// Hotel Management has no trial or demo yet: its customers talk to our team instead.
+	teamBtn, teamFollowUp, teamStart string
 	// info describes the software, keyed by product; "" is for a customer whose product is unknown.
 	info map[string]string
 }
@@ -59,13 +62,16 @@ var menus = map[string]menuText{
 		picked: map[string]string{
 			productOptical:    "You chose *Eyevixa Optical* (optical shops and eye clinics). It comes with a free 7-day trial.",
 			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; you get a live demo link instead.",
+			productHotel:      "You chose *Hotel Management* software (hotels, resorts and guest houses). Our team will walk you through it.",
 		},
 		opticalBtn:     "Optical shop",
 		channelingBtn:  "Channel center",
+		hotelBtn:       "Hotel",
 		allBtn:         "All products",
 		openList:       "Choose software",
 		opticalDesc:    "Optical shop or eye clinic · free 7-day trial",
 		channelingDesc: "Several doctors & branches · demo",
+		hotelDesc:      "Hotel, resort or guest house",
 		allDesc:        "See every Eyevixa product and its details",
 		trialBtn:       "Free 7-day trial",
 		infoBtn:        "Software info",
@@ -80,12 +86,17 @@ var menus = map[string]menuText{
 				"• Revenue collection and advance payments",
 			productChanneling: "Our *Channeling Center* software is for channel centers with several doctors: " +
 				"one system to manage the center's doctors and their channeling, across multiple doctors and multiple branches.",
+			productHotel: "Our *Hotel Management* software is for hotels, resorts and guest houses: one system to manage your property.",
 			"": "*Eyevixa* makes cloud software for:\n" +
 				"• Optical shops and eye clinics\n" +
-				"• Channel centers with several doctors and branches",
+				"• Channel centers with several doctors and branches\n" +
+				"• Hotels, resorts and guest houses",
 		},
 		infoFollowUp: "Would you like to try it? You can activate a free 7-day trial.",
 		trialStart:   "Wonderful! 🎉 Let's get your free 7-day trial started. What is your name?",
+		teamBtn:      "Talk to our team",
+		teamFollowUp: "Would you like our team to show you how it works for your hotel? Tap below.",
+		teamStart:    "Wonderful! 🎉 Our team will contact you on this WhatsApp number to show you how it works. What is your name?",
 		demoBtn:      "Book a demo",
 		demoFollowUp: "Would you like to see it in action? Tap below and I'll send you our live demo.",
 		demoStart: "Wonderful! 🎉 Here is our live demo of the Channeling Center system:\n" + demoLink + "\n" +
@@ -98,13 +109,16 @@ var menus = map[string]menuText{
 		picked: map[string]string{
 			productOptical:    "ඔබ තෝරගත්තේ *Eyevixa Optical* (optical shops සහ eye clinics). මේකට නොමිල දින 7 trial එකක් තියෙනවා.",
 			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, ඒ වෙනුවට live demo link එකක් දෙනවා.",
+			productHotel:      "ඔබ තෝරගත්තේ *Hotel Management* software (hotels, resorts සහ guest houses). අපේ team එක ඔබට ඒක පැහැදිලි කරලා දෙනවා.",
 		},
 		opticalBtn:     "Optical shop එක",
 		channelingBtn:  "Channel center එක",
+		hotelBtn:       "Hotel එක",
 		allBtn:         "සියලු products",
 		openList:       "Software තෝරන්න",
 		opticalDesc:    "Optical shop / eye clinic · නොමිල දින 7 trial",
 		channelingDesc: "Doctors සහ branches කිහිපයක් · demo",
+		hotelDesc:      "Hotel, resort හෝ guest house",
 		allDesc:        "Eyevixa products ඔක්කොමේ විස්තර බලන්න",
 		trialBtn:       "නොමිල දින 7 trial",
 		infoBtn:        "Software විස්තර",
@@ -119,12 +133,17 @@ var menus = map[string]menuText{
 				"• Revenue එක collect කිරීම සහ advance payments",
 			productChanneling: "අපේ *Channeling Center* software එක doctors කිහිප දෙනෙක් ඉන්න channel centers සඳහා හදපු software එකක්. " +
 				"Center එකේ doctors ලා සහ ඔවුන්ගේ channeling, doctors කිහිප දෙනෙක් සහ branches කිහිපයක් තිබුණත් එකම system එකකින් manage කරන්න පුළුවන්.",
+			productHotel: "අපේ *Hotel Management* software එක hotels, resorts සහ guest houses සඳහා හදපු software එකක්: ඔබේ property එක manage කරන්න එකම system එකක්.",
 			"": "*Eyevixa* මේවා සඳහා cloud software හදනවා:\n" +
 				"• Optical shops සහ eye clinics\n" +
-				"• doctors කිහිප දෙනෙක් සහ branches කිහිපයක් ඉන්න channel centers",
+				"• doctors කිහිප දෙනෙක් සහ branches කිහිපයක් ඉන්න channel centers\n" +
+				"• Hotels, resorts සහ guest houses",
 		},
 		infoFollowUp: "උත්සාහ කරලා බලන්න කැමතිද? නොමිලේ දින 7ක trial එකක් activate කරගන්න පුළුවන්.",
 		trialStart:   "නියමයි! 🎉 ඔබේ නොමිල දින 7 trial එක පටන් ගමු. ඔබේ නම කියන්න පුළුවන්ද?",
+		teamBtn:      "Team එකට කතා කරන්න",
+		teamFollowUp: "ඔබේ hotel එකට මේක වැඩ කරන හැටි අපේ team එකෙන් පෙන්නන්න කැමතිද? පහතින් tap කරන්න.",
+		teamStart:    "නියමයි! 🎉 අපේ team එක මේ WhatsApp number එකටම ඔබව අමතලා මේක වැඩ කරන හැටි පෙන්නනවා. ඔබේ නම කියන්න පුළුවන්ද?",
 		demoBtn:      "Demo එකක් ගන්න",
 		demoFollowUp: "System එක වැඩ කරන හැටි බලන්න කැමතිද? පහතින් tap කරන්න, මම live demo එකේ link එක එවන්නම්.",
 		demoStart: "නියමයි! 🎉 මේ තියෙන්නේ Channeling Center system එකේ live demo එක:\n" + demoLink + "\n" +
@@ -141,10 +160,13 @@ func menuFor(lang string) menuText {
 }
 
 // next returns the product's next-step button, the line offering it, and its first question:
-// a demo for Channeling Center (it has no trial), the free trial for everything else.
+// a demo for Channeling Center, a chat with our team for Hotel, the free trial for Optical.
 func (m menuText) next(product string) (btn, followUp, start string) {
-	if product == productChanneling {
+	switch product {
+	case productChanneling:
 		return m.demoBtn, m.demoFollowUp, m.demoStart
+	case productHotel:
+		return m.teamBtn, m.teamFollowUp, m.teamStart
 	}
 	return m.trialBtn, m.infoFollowUp, m.trialStart
 }
@@ -156,7 +178,7 @@ func menuAction(text string) string {
 	if t == "" || len(strings.Fields(t)) > 4 {
 		return ""
 	}
-	if strings.Contains(t, "trial") || strings.Contains(t, "demo") {
+	if strings.Contains(t, "trial") || strings.Contains(t, "demo") || strings.Contains(t, "team") {
 		return "trial"
 	}
 	if strings.Contains(t, "info") || strings.Contains(t, "විස්තර") {
@@ -233,6 +255,7 @@ func (d Deps) sendProductPicker(ctx context.Context, conv store.Conversation, la
 	rows := []wa.Row{
 		{ID: pickOptical, Title: m.opticalBtn, Description: m.opticalDesc},
 		{ID: pickChanneling, Title: m.channelingBtn, Description: m.channelingDesc},
+		{ID: pickHotel, Title: m.hotelBtn, Description: m.hotelDesc},
 		{ID: pickAll, Title: m.allBtn, Description: m.allDesc},
 	}
 	wamid, sendErr := d.WA.SendList(ctx, conv.WAID, m.productQuestion, m.openList, rows)
@@ -264,7 +287,7 @@ func wantsAllProducts(text string) bool {
 func (d Deps) sendAllProducts(ctx context.Context, conv store.Conversation, lang string) {
 	m := menuFor(lang)
 	var parts []string
-	for _, p := range []string{productOptical, productChanneling} {
+	for _, p := range []string{productOptical, productChanneling, productHotel} {
 		parts = append(parts, m.info[p])
 	}
 	if _, err := d.deliverText(ctx, conv, strings.Join(parts, "\n\n")); err != nil {
@@ -283,6 +306,8 @@ func pickedProduct(text string) string {
 			return productOptical
 		case strings.ToLower(m.channelingBtn):
 			return productChanneling
+		case strings.ToLower(m.hotelBtn):
+			return productHotel
 		}
 	}
 	return ""

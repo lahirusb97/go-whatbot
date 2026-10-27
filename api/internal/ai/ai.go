@@ -39,6 +39,7 @@ var languageRule = map[string]string{
 var productRule = map[string]string{
 	"optical":    `The customer asked about the optical software: talk about "Product: Optical" unless they ask about another product.`,
 	"channeling": `The customer asked about the channeling software: talk about "Product: Channeling Center" unless they ask about another product.`,
+	"hotel":      `The customer asked about the hotel software: talk about "Product: Hotel Management" unless they ask about another product.`,
 }
 
 type Client struct {
@@ -81,7 +82,7 @@ const askLanguageTool = `{"type":"function","function":{
 // the same button names as the menu, so the model never types the options itself.
 const askProductTool = `{"type":"function","function":{
 "name":"ask_product",
-"description":"Show the customer tap buttons to choose the software: Optical shop or Channel center. Call it whenever you are unsure which one they mean, or what they say does not match the product you are on. Do not write the options in text.",
+"description":"Show the customer tap buttons to choose the software: Optical shop, Channel center or Hotel. Call it whenever you are unsure which one they mean, or what they say does not match the product you are on. Do not write the options in text.",
 "parameters":{"type":"object","additionalProperties":false,"properties":{}}}}`
 
 // registerTool is sent byte-identical on every call that offers it, so the prompt prefix stays cacheable.
@@ -110,7 +111,7 @@ type Usage struct {
 // Reply returns the assistant's next step for the given history (oldest first): a message, or,
 // when the model calls register_trial, the details to register.
 // lang is "en", "si" or "" (match the customer's language).
-// product is "optical", "channeling" or "" (unknown: the model asks).
+// product is "optical", "channeling", "hotel" or "" (unknown: the model asks).
 // A failing ModelSI (outage, empty reply) falls back to Model so the customer still gets an answer.
 func (c *Client) Reply(ctx context.Context, history []Turn, lang, product string) (Answer, Usage, error) {
 	if c == nil || c.APIKey == "" {
