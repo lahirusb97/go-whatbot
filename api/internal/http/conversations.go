@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"whatsapp-api/internal/hub"
 	"whatsapp-api/internal/store"
 )
 
@@ -21,6 +22,7 @@ func mountConversations(d Deps) func(chi.Router) {
 		r.Post("/{id}/read", d.markRead)
 		r.Post("/{id}/calls", d.logCall)
 		r.Post("/{id}/reminders", d.addReminder)
+		r.Post("/{id}/ai", d.setAI)
 		r.Get("/register-options", d.registerOptions)
 		r.Post("/{id}/register", d.registerManual)
 		r.Post("/{id}/send-credentials", d.sendCredentials)
@@ -151,4 +153,28 @@ func (d Deps) conversationExists(w http.ResponseWriter, id int64) bool {
 		return false
 	}
 	return true
+}
+
+// setAI switches the AI auto-reply on or off for one chat; other chats are not affected.
+func (d Deps) setAI(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Enabled == nil {
+		writeError(w, http.StatusBadRequest, "enabled must be true or false")
+		return
+	}
+	if !d.conversationExists(w, id) {
+		return
+	}
+	if err := d.Store.SetAIPaused(id, !*in.Enabled); err != nil {
+		d.serverError(w, err)
+		return
+	}
+	d.Hub.Publish(hub.Event{Type: "message.status", ConversationID: id}) // refresh open screens
+	w.WriteHeader(http.StatusNoContent)
 }

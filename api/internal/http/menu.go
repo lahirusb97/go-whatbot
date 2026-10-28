@@ -89,8 +89,8 @@ var menus = map[string]menuText{
 		demoBtn:      "Book a demo",
 		demoFollowUp: "Would you like to see it in action? Tap below and I'll send you our live demo.",
 		demoStart: "Wonderful! 🎉 Here is our live demo of the Channeling Center system:\n" + demoLink + "\n" +
-			"Just tap *Sign in*, it is already filled in. Channel centers do not get a free trial, so this demo is for you to review the system.\n\n" +
-			"So our team can follow up with you, what is your name?",
+			"Just tap *Sign in*, it is already filled in. Please take a look and review the system at your convenience.\n\n" +
+			"What would be a good time for our team to contact you?",
 	},
 	"si": {
 		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
@@ -130,8 +130,8 @@ var menus = map[string]menuText{
 		demoBtn:      "Demo එකක් ගන්න",
 		demoFollowUp: "System එක වැඩ කරන හැටි බලන්න කැමතිද? පහතින් tap කරන්න, මම live demo එකේ link එක එවන්නම්.",
 		demoStart: "නියමයි! 🎉 මේ තියෙන්නේ Channeling Center system එකේ live demo එක:\n" + demoLink + "\n" +
-			"*Sign in* එක tap කරන්න, හැම දෙයක්ම කලින්ම පුරවලා තියෙනවා. Channel centers වලට නොමිල trial එකක් නෑ, ඒ නිසා මේ demo එක system එක බලන්න.\n\n" +
-			"අපේ team එකට ඔබව අමතන්න, ඔබේ නම කියන්න පුළුවන්ද?",
+			"*Sign in* එක tap කරන්න, හැම දෙයක්ම කලින්ම පුරවලා තියෙනවා. කරුණාකර ඔබට පහසු වෙලාවක demo එක බලලා system එක review කරන්න.\n\n" +
+			"අපේ team එකට ඔබව අමතන්න ඔබට සුදුසු වෙලාව කියන්න පුළුවන්ද?",
 	},
 }
 

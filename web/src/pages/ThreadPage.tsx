@@ -1,8 +1,8 @@
-import { ArrowLeft, Bell, History, Phone, UserPlus } from 'lucide-react'
+import { ArrowLeft, Bell, Bot, BotOff, History, Phone, UserPlus } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { useMarkRead, useThread } from '@/api/chat'
+import { useMarkRead, useSetAI, useThread } from '@/api/chat'
 import { useReminders } from '@/api/reminders'
 import CallDialog from '@/components/CallDialog'
 import CallHistoryDialog from '@/components/CallHistoryDialog'
@@ -21,6 +21,7 @@ export default function ThreadPage() {
   const id = Number(useParams().conversationId)
   const { data, isPending, isError } = useThread(id)
   const markRead = useMarkRead(id)
+  const setAI = useSetAI(id)
   const bottom = useRef<HTMLDivElement>(null)
   const [callOpen, setCallOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -63,6 +64,22 @@ export default function ThreadPage() {
           <p className="truncate font-medium leading-tight">{name}</p>
           <p className="truncate text-xs text-muted-foreground">+{c.waId}</p>
         </div>
+        <Button
+          variant={c.aiEnabled ? 'secondary' : 'destructive'}
+          size="sm"
+          disabled={setAI.isPending}
+          aria-pressed={c.aiEnabled}
+          aria-label={c.aiEnabled ? 'Turn AI replies off for this chat' : 'Turn AI replies on for this chat'}
+          title={
+            c.aiEnabled
+              ? 'AI replies to this customer automatically. Click to take over this chat.'
+              : 'AI is off for this chat only. Click to let AI reply again.'
+          }
+          onClick={() => setAI.mutate(!c.aiEnabled)}
+        >
+          {c.aiEnabled ? <Bot /> : <BotOff />}
+          {c.aiEnabled ? 'AI on' : 'AI off'}
+        </Button>
         <Badge variant={c.windowOpen ? 'default' : 'secondary'}>
           {c.windowOpen ? '24h window open' : 'Window closed'}
         </Badge>

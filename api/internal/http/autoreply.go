@@ -94,7 +94,8 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		d.Log.Error("auto-reply: load conversation", "conversation", convID, "err", err)
 		return
 	}
-	if !conv.WindowOpen {
+	// Support switched the AI off for this chat: a person is handling it.
+	if !conv.WindowOpen || !conv.AIEnabled {
 		return
 	}
 	msgs, err := d.Store.ListMessages(convID, 0, historyMessages)

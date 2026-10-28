@@ -15,6 +15,7 @@ export const endpoints = {
     read: (id: string | number) => `${API}/conversations/${id}/read`,
     calls: (id: string | number) => `${API}/conversations/${id}/calls`,
     reminders: (id: string | number) => `${API}/conversations/${id}/reminders`,
+    ai: (id: string | number) => `${API}/conversations/${id}/ai`,
     registerOptions: `${API}/conversations/register-options`,
     sendCredentials: (id: string | number) => `${API}/conversations/${id}/send-credentials`,
     register: (id: string | number) => `${API}/conversations/${id}/register`,

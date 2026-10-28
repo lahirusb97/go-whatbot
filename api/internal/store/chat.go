@@ -47,6 +47,8 @@ type Conversation struct {
 	Last          *LastMessage `json:"lastMessage,omitempty"`
 	// Product the customer asked about ("optical", "channeling", "hotel"), "" when not known yet.
 	Product string `json:"product"`
+	// AIEnabled is false while support has switched the AI auto-reply off for this chat.
+	AIEnabled bool `json:"aiEnabled"`
 }
 
 func (c *Conversation) setWindow() {
@@ -225,7 +227,7 @@ func (s *Store) ListConversations(q, product string) ([]Conversation, error) {
 	rows, err := s.DB.Query(
 		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0),
 		        COALESCE(m.type, ''), COALESCE(m.body, '{}'), COALESCE(m.direction, ''), COALESCE(m.status, ''),
-		        COALESCE(p.product, '')
+		        COALESCE(p.product, ''), NOT COALESCE(p.ai_paused, FALSE)
 		 FROM conversations c
 		 JOIN contacts ct ON ct.id = c.contact_id
 		 LEFT JOIN conversation_prefs p ON p.conversation_id = c.id
@@ -247,7 +249,7 @@ func (s *Store) ListConversations(q, product string) ([]Conversation, error) {
 		var lm LastMessage
 		var body string
 		if err := rows.Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt,
-			&lm.Type, &body, &lm.Direction, &lm.Status, &c.Product); err != nil {
+			&lm.Type, &body, &lm.Direction, &lm.Status, &c.Product, &c.AIEnabled); err != nil {
 			return nil, err
 		}
 		if lm.Direction != "" {
@@ -285,9 +287,12 @@ func (s *Store) UnreadByProduct() (map[string]int, error) {
 func (s *Store) GetConversation(id int64) (Conversation, error) {
 	var c Conversation
 	err := s.DB.QueryRow(
-		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0)
-		 FROM conversations c JOIN contacts ct ON ct.id = c.contact_id WHERE c.id = $1`, id,
-	).Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt)
+		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0),
+		        COALESCE(p.product, ''), NOT COALESCE(p.ai_paused, FALSE)
+		 FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
+		 LEFT JOIN conversation_prefs p ON p.conversation_id = c.id
+		 WHERE c.id = $1`, id,
+	).Scan(&c.ID, &c.ContactName, &c.WAID, &c.LastMessageAt, &c.UnreadCount, &c.LastInboundAt, &c.Product, &c.AIEnabled)
 	c.setWindow()
 	return c, err
 }

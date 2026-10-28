@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"whatsapp-api/internal/ai"
 	"whatsapp-api/internal/config"
 	"whatsapp-api/internal/hub"
@@ -419,5 +421,61 @@ func TestUnknownProductIsPickedWithButtons(t *testing.T) {
 	}
 	if oaiCalls.Load() != 0 {
 		t.Fatalf("picking a product with buttons must not call the model: openai=%d", oaiCalls.Load())
+	}
+}
+
+func TestAIOffForOneChatStopsItsAutoReplies(t *testing.T) {
+	srv, st, _, waCalls := autoReplyServer(t, "auto")
+	body := textInbound(time.Now().Unix(), "wamid.AI1", "Hello")
+	post(t, srv.URL+"/webhook", body, sign(body))
+	if !waitFor(func() bool { return waCalls.Load() == 1 }) { // language buttons
+		t.Fatalf("expected the language question, wa=%d", waCalls.Load())
+	}
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)
+	if err := st.UpsertUser("a@b.c", string(hash), "admin"); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := http.Post(srv.URL+"/api/v1/auth/login", "application/json", strings.NewReader(`{"email":"a@b.c","password":"pw"}`))
+	if len(res.Cookies()) == 0 {
+		t.Fatalf("login failed: %d", res.StatusCode)
+	}
+	cookie := res.Cookies()[0]
+	setAI := func(payload string) int {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/v1/conversations/1/ai", strings.NewReader(payload))
+		req.AddCookie(cookie)
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	if c := setAI(`{}`); c != 400 {
+		t.Fatalf("missing enabled: want 400, got %d", c)
+	}
+	if c := setAI(`{"enabled":false}`); c != 204 {
+		t.Fatalf("turn AI off: want 204, got %d", c)
+	}
+	if conv, _ := st.GetConversation(1); conv.AIEnabled {
+		t.Fatal("thread should report the AI as off")
+	}
+
+	time.Sleep(1100 * time.Millisecond) // a message stamped before our last reply looks like a late redelivery
+	body = buttonReply(time.Now().Unix(), "lang_en", "English")
+	post(t, srv.URL+"/webhook", body, sign(body))
+	time.Sleep(400 * time.Millisecond)
+	if waCalls.Load() != 1 {
+		t.Fatalf("AI is off for this chat: no reply expected, wa=%d", waCalls.Load())
+	}
+
+	if c := setAI(`{"enabled":true}`); c != 204 {
+		t.Fatalf("turn AI on: want 204, got %d", c)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	body = textInbound(time.Now().Unix(), "wamid.AI2", "Hello again")
+	post(t, srv.URL+"/webhook", body, sign(body))
+	if !waitFor(func() bool { return waCalls.Load() > 1 }) {
+		t.Fatalf("AI is back on: a reply was expected, wa=%d", waCalls.Load())
 	}
 }

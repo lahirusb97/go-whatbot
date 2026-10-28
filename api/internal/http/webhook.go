@@ -129,6 +129,7 @@ func (d Deps) processValue(v wa.Value) error {
 					}
 				}
 			}
+			go d.notifyInbound(msg.ConversationID, c.Type, c.Text) // after the product is known, for the title
 			if c.Type == "text" || c.Type == "interactive" || c.Type == "button" {
 				go d.autoReply(msg.ConversationID, msg.ID) // Meta needs a fast 200
 			}

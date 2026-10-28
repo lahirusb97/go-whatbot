@@ -4,8 +4,11 @@ import "sync"
 
 // Event tells the UI something changed. The UI refetches the affected data.
 type Event struct {
-	Type           string `json:"type"` // message.new | message.status
+	Type           string `json:"type"` // message.new | message.status | message.inbound
 	ConversationID int64  `json:"conversationId"`
+	// Title and Body are set on message.inbound only: what the mobile app shows as a notification.
+	Title string `json:"title,omitempty"`
+	Body  string `json:"body,omitempty"`
 }
 
 type Hub struct {

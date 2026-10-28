@@ -69,6 +69,19 @@ export function useLogCall(conversationId: number) {
   })
 }
 
+/** Switches the AI auto-reply on or off for this chat only. */
+export function useSetAI(conversationId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      api<void>(endpoints.conversations.ai(conversationId), { method: 'POST', body: JSON.stringify({ enabled }) }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['thread', conversationId] })
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+    },
+  })
+}
+
 export interface RegisterOption {
   id: string
   label: string

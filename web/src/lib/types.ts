@@ -27,6 +27,8 @@ export interface Conversation {
   unreadCount: number
   lastInboundAt: number
   windowOpen: boolean
+  /** False while support has switched the AI auto-reply off for this chat. */
+  aiEnabled: boolean
   /** Product the customer asked about; '' when not known yet. */
   product: Product | ''
   lastMessage?: {

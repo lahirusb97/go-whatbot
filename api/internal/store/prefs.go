@@ -48,3 +48,21 @@ func (s *Store) SetProduct(convID int64, product string) error {
 		 ON CONFLICT(conversation_id) DO UPDATE SET product = excluded.product`, convID, product)
 	return err
 }
+
+// AIPaused reports whether support switched the AI auto-reply off for this chat.
+func (s *Store) AIPaused(convID int64) (bool, error) {
+	var paused bool
+	err := s.DB.QueryRow(`SELECT ai_paused FROM conversation_prefs WHERE conversation_id = $1`, convID).Scan(&paused)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return paused, err
+}
+
+// SetAIPaused switches the AI auto-reply off (true) or back on (false) for one chat.
+func (s *Store) SetAIPaused(convID int64, paused bool) error {
+	_, err := s.DB.Exec(
+		`INSERT INTO conversation_prefs (conversation_id, ai_paused) VALUES ($1, $2)
+		 ON CONFLICT(conversation_id) DO UPDATE SET ai_paused = excluded.ai_paused`, convID, paused)
+	return err
+}
