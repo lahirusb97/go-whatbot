@@ -150,9 +150,6 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		case languageFromText(text) != "":
 			d.sendMenuOrPicker(ctx, conv, lang, product)
 			return
-		case wantsAllProducts(text):
-			d.sendAllProducts(ctx, conv, lang)
-			return
 		case pickedProduct(text) != "":
 			d.sendMenu(ctx, conv, lang, product)
 			return

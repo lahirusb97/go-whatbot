@@ -385,7 +385,7 @@ func TestAdMessageSetsProduct(t *testing.T) {
 
 func TestProductButtonTitlesFitWhatsApp(t *testing.T) {
 	for lang, m := range menus {
-		for _, title := range []string{m.opticalBtn, m.channelingBtn} {
+		for _, title := range []string{m.opticalBtn, m.channelingBtn, m.hotelBtn} {
 			if title == "" || len([]rune(title)) > 20 {
 				t.Errorf("%s: button title %q must be 1-20 characters", lang, title)
 			}

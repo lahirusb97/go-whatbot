@@ -19,7 +19,6 @@ const (
 
 // Quick-reply button ids for the "which software?" question (at most three buttons fit).
 const (
-	pickAll        = "pick_all"
 	pickOptical    = "pick_optical"
 	pickChanneling = "pick_channeling"
 	pickHotel      = "pick_hotel"
@@ -36,10 +35,6 @@ type menuText struct {
 	// (WhatsApp limits button titles to 20 characters).
 	productQuestion                     string
 	opticalBtn, channelingBtn, hotelBtn string
-	// The product list: allBtn shows every product's details; *Desc are the one-line row captions.
-	allBtn, openList                       string
-	opticalDesc, channelingDesc, hotelDesc string
-	allDesc                                string
 	// picked confirms the software the customer chose (before the menu), per product.
 	picked                        map[string]string
 	trialBtn, infoBtn, restartBtn string
@@ -64,18 +59,12 @@ var menus = map[string]menuText{
 			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; you get a live demo link instead.",
 			productHotel:      "You chose *Hotel Management* software (hotels, resorts and guest houses). Our team will walk you through it.",
 		},
-		opticalBtn:     "Optical shop",
-		channelingBtn:  "Channel center",
-		hotelBtn:       "Hotel",
-		allBtn:         "All products",
-		openList:       "Choose software",
-		opticalDesc:    "Optical shop or eye clinic · free 7-day trial",
-		channelingDesc: "Several doctors & branches · demo",
-		hotelDesc:      "Hotel, resort or guest house",
-		allDesc:        "See every Eyevixa product and its details",
-		trialBtn:       "Free 7-day trial",
-		infoBtn:        "Software info",
-		restartBtn:     "Change language",
+		opticalBtn:    "Optical software",
+		channelingBtn: "Channel software",
+		hotelBtn:      "Hotel software",
+		trialBtn:      "Free 7-day trial",
+		infoBtn:       "Software info",
+		restartBtn:    "Change language",
 		info: map[string]string{
 			productOptical: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
 				"• Patient records\n" +
@@ -111,18 +100,12 @@ var menus = map[string]menuText{
 			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, ඒ වෙනුවට live demo link එකක් දෙනවා.",
 			productHotel:      "ඔබ තෝරගත්තේ *Hotel Management* software (hotels, resorts සහ guest houses). අපේ team එක ඔබට ඒක පැහැදිලි කරලා දෙනවා.",
 		},
-		opticalBtn:     "Optical shop එක",
-		channelingBtn:  "Channel center එක",
-		hotelBtn:       "Hotel එක",
-		allBtn:         "සියලු products",
-		openList:       "Software තෝරන්න",
-		opticalDesc:    "Optical shop / eye clinic · නොමිල දින 7 trial",
-		channelingDesc: "Doctors සහ branches කිහිපයක් · demo",
-		hotelDesc:      "Hotel, resort හෝ guest house",
-		allDesc:        "Eyevixa products ඔක්කොමේ විස්තර බලන්න",
-		trialBtn:       "නොමිල දින 7 trial",
-		infoBtn:        "Software විස්තර",
-		restartBtn:     "භාෂාව වෙනස් කරන්න",
+		opticalBtn:    "Optical software",
+		channelingBtn: "Channel software",
+		hotelBtn:      "Hotel software",
+		trialBtn:      "නොමිල දින 7 trial",
+		infoBtn:       "Software විස්තර",
+		restartBtn:    "භාෂාව වෙනස් කරන්න",
 		info: map[string]string{
 			productOptical: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
 				"• Patient records\n" +
@@ -248,53 +231,14 @@ func (d Deps) startTrial(ctx context.Context, conv store.Conversation, lang, pro
 	}
 }
 
-// sendProductPicker asks which software the customer wants, as a tap list: the products
-// plus "All products", which shows every product's details.
+// sendProductPicker asks which software the customer wants with three quick-reply buttons.
 func (d Deps) sendProductPicker(ctx context.Context, conv store.Conversation, lang string) {
 	m := menuFor(lang)
-	rows := []wa.Row{
-		{ID: pickOptical, Title: m.opticalBtn, Description: m.opticalDesc},
-		{ID: pickChanneling, Title: m.channelingBtn, Description: m.channelingDesc},
-		{ID: pickHotel, Title: m.hotelBtn, Description: m.hotelDesc},
-		{ID: pickAll, Title: m.allBtn, Description: m.allDesc},
-	}
-	wamid, sendErr := d.WA.SendList(ctx, conv.WAID, m.productQuestion, m.openList, rows)
-	status, errText := "sent", ""
-	if sendErr != nil {
-		status, errText = "failed", sendErr.Error()
-		d.Log.Error("auto-reply: send product list", "conversation", conv.ID, "err", sendErr)
-	}
-	if _, err := d.Store.SaveOutbound(conv.ID, wamid, "interactive", store.Body{Text: m.productQuestion}, status, errText); err != nil {
-		d.Log.Error("auto-reply: save product list", "conversation", conv.ID, "err", err)
-		return
-	}
-	d.Hub.Publish(hub.Event{Type: "message.new", ConversationID: conv.ID})
-}
-
-// wantsAllProducts recognises a tapped "All products" row by its title (any language).
-func wantsAllProducts(text string) bool {
-	t := strings.ToLower(strings.TrimSpace(text))
-	for _, m := range menus {
-		if t == strings.ToLower(m.allBtn) {
-			return true
-		}
-	}
-	return false
-}
-
-// sendAllProducts describes every product (what it is, price, trial or demo), then asks again
-// which one the customer wants.
-func (d Deps) sendAllProducts(ctx context.Context, conv store.Conversation, lang string) {
-	m := menuFor(lang)
-	var parts []string
-	for _, p := range []string{productOptical, productChanneling, productHotel} {
-		parts = append(parts, m.info[p])
-	}
-	if _, err := d.deliverText(ctx, conv, strings.Join(parts, "\n\n")); err != nil {
-		d.Log.Error("auto-reply: send all products", "conversation", conv.ID, "err", err)
-		return
-	}
-	d.sendProductPicker(ctx, conv, lang)
+	d.sendButtons(ctx, conv, m.productQuestion, []wa.Button{
+		{ID: pickOptical, Title: m.opticalBtn},
+		{ID: pickChanneling, Title: m.channelingBtn},
+		{ID: pickHotel, Title: m.hotelBtn},
+	})
 }
 
 // pickedProduct recognises a tapped product button by its title (any language), or "".

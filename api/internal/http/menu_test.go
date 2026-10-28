@@ -28,14 +28,7 @@ func TestMenuTextsAreComplete(t *testing.T) {
 				t.Errorf("%s: missing info/picked text for %s", lang, p)
 			}
 		}
-		for name, s := range map[string]string{
-			"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn, "allBtn": m.allBtn,
-		} {
-			if n := len([]rune(s)); n > 24 {
-				t.Errorf("%s: %s is %d chars, WhatsApp allows 24 in a list row (20 on a button)", lang, name, n)
-			}
-		}
-		for name, s := range map[string]string{"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn} {
+		for name, s := range map[string]string{"opticalBtn": m.opticalBtn, "channelingBtn": m.channelingBtn, "hotelBtn": m.hotelBtn} {
 			if n := len([]rune(s)); n > 20 {
 				t.Errorf("%s: %s is %d chars, a button title allows 20", lang, name, n)
 			}
