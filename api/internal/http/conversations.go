@@ -23,6 +23,8 @@ func mountConversations(d Deps) func(chi.Router) {
 		r.Post("/{id}/calls", d.logCall)
 		r.Post("/{id}/reminders", d.addReminder)
 		r.Post("/{id}/ai", d.setAI)
+		r.Post("/{id}/recordings", d.uploadRecording)
+		r.Get("/{id}/recordings", d.listRecordings)
 		r.Get("/register-options", d.registerOptions)
 		r.Post("/{id}/register", d.registerManual)
 		r.Post("/{id}/send-credentials", d.sendCredentials)
