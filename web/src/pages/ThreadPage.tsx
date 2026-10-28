@@ -1,10 +1,12 @@
-import { ArrowLeft, History, Phone, UserPlus } from 'lucide-react'
+import { ArrowLeft, Bell, History, Phone, UserPlus } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { useMarkRead, useThread } from '@/api/chat'
+import { useReminders } from '@/api/reminders'
 import CallDialog from '@/components/CallDialog'
 import CallHistoryDialog from '@/components/CallHistoryDialog'
+import ReminderDialog from '@/components/ReminderDialog'
 import RegisterDialog from '@/components/RegisterDialog'
 import ContactAvatar from '@/components/ContactAvatar'
 import Composer from '@/components/Composer'
@@ -23,6 +25,9 @@ export default function ThreadPage() {
   const [callOpen, setCallOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(false)
+  const [reminderOpen, setReminderOpen] = useState(false)
+  const { data: reminders } = useReminders(id)
+  const openReminders = reminders?.filter((r) => !r.doneAt).length ?? 0
 
   const unread = data?.conversation.unreadCount ?? 0
   const count = data?.messages.length ?? 0
@@ -76,6 +81,21 @@ export default function ThreadPage() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Add a reminder"
+          title="Add a reminder"
+          onClick={() => setReminderOpen(true)}
+          className="relative"
+        >
+          <Bell className="size-5" />
+          {openReminders > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-amber-600 px-1 text-center text-[10px] leading-4 font-medium text-white">
+              {openReminders}
+            </span>
+          )}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="Call history"
           title={lastCall ? `Call history. Last: ${OUTCOME_LABEL[lastCall.outcome]}, ${callTime(lastCall.createdAt)}` : 'Call history'}
           onClick={() => setHistoryOpen(true)}
@@ -106,6 +126,7 @@ export default function ThreadPage() {
         onOpenChange={setRegisterOpen}
       />
       <CallDialog key={`call-${id}`} conversationId={id} name={name} open={callOpen} onOpenChange={setCallOpen} />
+      <ReminderDialog key={`reminder-${id}`} conversationId={id} name={name} open={reminderOpen} onOpenChange={setReminderOpen} />
       <CallHistoryDialog name={name} calls={calls} open={historyOpen} onOpenChange={setHistoryOpen} />
 
       <div className="min-h-0 flex-1 overflow-y-auto bg-chat-bg px-3 py-4 sm:px-[8%]">

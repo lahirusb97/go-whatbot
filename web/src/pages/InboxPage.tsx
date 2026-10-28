@@ -8,7 +8,7 @@ export default function InboxPage() {
   const open = useMatch('/c/:conversationId') !== null
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-full overflow-hidden">
       <aside className={cn('w-full shrink-0 border-r md:w-[380px] md:max-w-[40%]', open ? 'hidden md:block' : 'block')}>
         <ConversationList />
       </aside>

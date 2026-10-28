@@ -64,3 +64,17 @@ export interface User {
   email: string
   role: string
 }
+
+/** A follow-up set on a chat, e.g. "call me next Monday". */
+export interface Reminder {
+  id: number
+  conversationId: number
+  contactName: string
+  waId: string
+  product: Product | ''
+  dueAt: number // unix seconds
+  note: string
+  doneAt: number // 0 while still open
+  createdBy: string
+  createdAt: number
+}

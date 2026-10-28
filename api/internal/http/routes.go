@@ -53,6 +53,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Use(d.requireAuth)
 			r.Route("/conversations", mountConversations(d))
 			r.Route("/messages", mountMessages(d))
+			r.Route("/reminders", mountReminders(d))
 			r.Get("/events", d.events)
 		})
 	})
