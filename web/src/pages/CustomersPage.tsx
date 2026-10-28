@@ -1,9 +1,10 @@
 import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useConversations } from '@/api/chat'
+import { useConversationPages } from '@/api/chat'
 import { Input } from '@/components/ui/input'
+import { useLoadMoreOnVisible } from '@/hooks/useLoadMoreOnVisible'
 import { displayName } from '@/lib/format'
 import { PRODUCT_TAG } from '@/lib/products'
 import { cn } from '@/lib/utils'
@@ -11,12 +12,15 @@ import { cn } from '@/lib/utils'
 // Every customer who has chatted with us: name, WhatsApp number and the software they asked about.
 export default function CustomersPage() {
   const [q, setQ] = useState('')
-  const { data, isPending, isError } = useConversations(q.trim())
+  const { data: pages, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useConversationPages(q.trim())
+  const data = pages?.pages.flat()
+  const more = useRef<HTMLDivElement>(null)
+  useLoadMoreOnVisible(more, !!hasNextPage, isFetchingNextPage, fetchNextPage, data?.length ?? 0)
 
   return (
     <div className="flex h-full flex-col bg-background">
       <header className="flex items-center justify-between gap-3 bg-panel-header px-4 py-2.5">
-        <h1 className="text-sm font-medium">Customers{data ? ` (${data.length})` : ''}</h1>
+        <h1 className="text-sm font-medium">Customers{data ? ` (${data.length}${hasNextPage ? '+' : ''})` : ''}</h1>
         <div className="relative w-full max-w-xs">
           <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-8" placeholder="Search name or number" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -54,6 +58,11 @@ export default function CustomersPage() {
             })}
           </tbody>
         </table>
+        {hasNextPage && (
+          <div ref={more} className="p-4 text-center text-xs text-muted-foreground">
+            {isFetchingNextPage ? 'Loading more…' : ''}
+          </div>
+        )}
         {isPending && <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>}
         {isError && <p className="p-6 text-center text-sm text-destructive">Could not load customers.</p>}
         {data?.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No customers found.</p>}

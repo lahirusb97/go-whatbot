@@ -1,20 +1,31 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { CallLog, CallOutcome, Conversation, Message, ProductTab, Thread } from '@/lib/types'
 
 import { api } from './client'
 import { endpoints } from './endpoints'
 
-export const useConversations = (q: string, product: ProductTab = '') =>
-  useQuery({
-    queryKey: ['conversations', q, product],
-    queryFn: () => {
-      const params = new URLSearchParams()
+export const CONVERSATION_PAGE = 30
+
+/**
+ * The chat list, one page at a time (newest first). The next page starts after the last chat of the
+ * previous one, so only what is scrolled into view is downloaded and rendered.
+ */
+export const useConversationPages = (q: string, product: ProductTab = '') =>
+  useInfiniteQuery({
+    queryKey: ['conversations', 'pages', q, product],
+    initialPageParam: null as Conversation | null,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(CONVERSATION_PAGE) })
       if (q) params.set('q', q)
       if (product) params.set('product', product)
-      const qs = params.toString()
-      return api<Conversation[]>(endpoints.conversations.list + (qs ? `?${qs}` : ''))
+      if (pageParam) {
+        params.set('beforeAt', String(pageParam.lastMessageAt))
+        params.set('beforeId', String(pageParam.id))
+      }
+      return api<Conversation[]>(`${endpoints.conversations.list}?${params}`)
     },
+    getNextPageParam: (last) => (last.length < CONVERSATION_PAGE ? undefined : last[last.length - 1]),
     placeholderData: keepPreviousData,
   })
 

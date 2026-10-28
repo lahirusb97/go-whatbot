@@ -1,11 +1,12 @@
 import { LogOut, Search } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useLogout, useMe } from '@/api/auth'
-import { useConversations, useUnreadByProduct } from '@/api/chat'
+import { useConversationPages, useUnreadByProduct } from '@/api/chat'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useLoadMoreOnVisible } from '@/hooks/useLoadMoreOnVisible'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { PRODUCT_TABS } from '@/lib/products'
 import type { ProductTab } from '@/lib/types'
@@ -13,7 +14,6 @@ import type { ProductTab } from '@/lib/types'
 import ContactAvatar from './ContactAvatar'
 import ConversationItem from './ConversationItem'
 
-const PAGE = 30
 const TAB_KEY = 'inbox_product_tab'
 
 function readTab(): ProductTab {
@@ -29,21 +29,13 @@ export default function ConversationList() {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<ProductTab>(() => readTab())
   const { data: me } = useMe()
-  const { data, isPending, isError } = useConversations(q.trim(), tab)
+  const { data: pages, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useConversationPages(q.trim(), tab)
   const { data: unread } = useUnreadByProduct()
-  const [shown, setShown] = useState(PAGE)
+  const data = pages?.pages.flat()
   const more = useRef<HTMLDivElement>(null)
-  const total = data?.length ?? 0
 
-  // Show the latest chats first; load more as the list nears its end.
-  useEffect(() => setShown(PAGE), [q, tab])
-  useEffect(() => {
-    const el = more.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setShown((n) => n + PAGE))
-    io.observe(el)
-    return () => io.disconnect()
-  }, [total, shown])
+  // Only the first page is loaded up front; the next one loads when the list end scrolls into view.
+  useLoadMoreOnVisible(more, !!hasNextPage, isFetchingNextPage, fetchNextPage, data?.length ?? 0)
 
   const pickTab = (t: ProductTab) => {
     setTab(t)
@@ -115,8 +107,12 @@ export default function ConversationList() {
                 : 'No conversations yet. Messages sent to your WhatsApp number will appear here.'}
           </p>
         )}
-        {data?.slice(0, shown).map((c) => <ConversationItem key={c.id} c={c} showProduct={tab === ''} />)}
-        {total > shown && <div ref={more} className="h-8" />}
+        {data?.map((c) => <ConversationItem key={c.id} c={c} showProduct={tab === ''} />)}
+        {hasNextPage && (
+          <div ref={more} className="p-3 text-center text-xs text-muted-foreground">
+            {isFetchingNextPage ? 'Loading more…' : ''}
+          </div>
+        )}
       </ScrollArea>
     </div>
   )

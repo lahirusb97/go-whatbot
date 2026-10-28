@@ -37,7 +37,6 @@ export default function ThreadPage() {
   const openReminders = reminders?.filter((r) => !r.doneAt).length ?? 0
 
   const unread = data?.conversation.unreadCount ?? 0
-  const count = data?.messages.length ?? 0
   const lastId = data?.messages.at(-1)?.id
 
   // Opening a chat (or receiving a message while it is open) marks it read.
