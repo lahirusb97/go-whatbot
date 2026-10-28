@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
 
@@ -242,22 +241,10 @@ func (d Deps) sendTrialText(ctx context.Context, conv store.Conversation, text s
 	}
 }
 
-// tokenRe matches the secret part of a sign-in link.
-var tokenRe = regexp.MustCompile(`token=[^\s&]+`)
-
-// maskToken hides a sign-in link's token, e.g. for the stored copy of a message.
-func maskToken(text string) string { return tokenRe.ReplaceAllString(text, "token=•••") }
-
-// deliverSecretText sends text as is, but stores it with the sign-in token and any secrets (the
-// password) masked: the stored copy is shown to staff on the dashboard and fed back to the model,
-// and neither should be able to sign in to the customer's account with it.
-func (d Deps) deliverSecretText(ctx context.Context, conv store.Conversation, text string, secrets ...string) error {
-	stored := maskToken(text)
-	for _, s := range secrets {
-		if s != "" {
-			stored = strings.ReplaceAll(stored, s, "•••")
-		}
-	}
+// deliverSecretText sends text as is and stores it unmasked, so staff can see the sign-in link and
+// password on the dashboard.
+func (d Deps) deliverSecretText(ctx context.Context, conv store.Conversation, text string, _ ...string) error {
+	stored := text
 	wamid, sendErr := d.WA.SendText(ctx, conv.WAID, text)
 	status, errText := "sent", ""
 	if sendErr != nil {

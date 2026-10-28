@@ -99,19 +99,11 @@ func TestModelRegistersTrialAndSendsLink(t *testing.T) {
 	}
 	msgs, _ := st.ListMessages(1, 0, 20)
 	stored := bodyText(msgs[len(msgs)-1])
-	if strings.Contains(stored, "SECRET123") || strings.Contains(stored, "KQXTRM") || !strings.Contains(stored, "token=•••") {
-		t.Fatalf("stored copy must mask the token and the password: %q", stored)
+	if stored != sent {
+		t.Fatalf("stored copy must match what the customer got: %q", stored)
 	}
 	if p, _ := st.Product(1); p != provision.Optical {
 		t.Fatalf("product = %q, want optical", p)
-	}
-}
-
-func TestMaskToken(t *testing.T) {
-	in := "Tap: https://x/#/login-link?token=abc.DEF-_1 now\nand https://y/login-link?token=q&x=1"
-	want := "Tap: https://x/#/login-link?token=••• now\nand https://y/login-link?token=•••&x=1"
-	if got := maskToken(in); got != want {
-		t.Fatalf("maskToken = %q", got)
 	}
 }
 

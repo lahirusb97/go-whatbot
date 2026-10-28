@@ -117,7 +117,7 @@ func (d Deps) registerManual(w http.ResponseWriter, r *http.Request) {
 }
 
 // sendCredentials sends a sign-in message produced by registerManual. The chat keeps a masked copy
-// (see deliverSecretText), so the password never sits in the dashboard history.
+// (see deliverSecretText): the chat keeps the full message.
 func (d Deps) sendCredentials(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
