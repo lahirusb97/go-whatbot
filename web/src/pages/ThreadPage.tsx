@@ -1,5 +1,5 @@
 import { ArrowLeft, Bell, Bot, BotOff, History, Phone, UserPlus } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { useMarkRead, useSetAI, useThread } from '@/api/chat'
@@ -17,12 +17,18 @@ import { callTime, OUTCOME_LABEL } from '@/lib/calls'
 import { dayLabel, displayName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+const PAGE = 40
+
 export default function ThreadPage() {
   const id = Number(useParams().conversationId)
   const { data, isPending, isError } = useThread(id)
   const markRead = useMarkRead(id)
   const setAI = useSetAI(id)
   const bottom = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const stick = useRef(true)
+  const prevHeight = useRef(0)
+  const [shown, setShown] = useState(PAGE)
   const [callOpen, setCallOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(false)
@@ -40,16 +46,42 @@ export default function ThreadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread, lastId])
 
-  // Keep the newest message in view.
+  // A different chat starts from its newest messages again.
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' })
-  }, [id, count, lastId])
+    setShown(PAGE)
+    stick.current = true
+  }, [id])
+
+  // Keep the newest message in view, unless the agent scrolled up to read older ones.
+  useEffect(() => {
+    if (stick.current) bottom.current?.scrollIntoView({ block: 'end' })
+  }, [id, lastId])
+
+  // After older messages are prepended, keep the reader at the same spot.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el && prevHeight.current) {
+      el.scrollTop += el.scrollHeight - prevHeight.current
+      prevHeight.current = 0
+    }
+  }, [shown])
+
+  const onScroll = () => {
+    const el = scroller.current
+    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+  }
+  const showEarlier = () => {
+    prevHeight.current = scroller.current?.scrollHeight ?? 0
+    setShown((n) => n + PAGE)
+  }
 
   if (isPending) return <div className="grid h-full place-items-center text-sm text-muted-foreground">Loading…</div>
   if (isError)
     return <div className="grid h-full place-items-center text-sm text-destructive">Conversation not found.</div>
 
-  const { conversation: c, messages, calls } = data
+  const { conversation: c, messages: all, calls } = data
+  const messages = all.slice(-shown)
+  const hasEarlier = all.length > messages.length
   const lastCall = calls[0]
   const name = displayName(c)
 
@@ -146,8 +178,17 @@ export default function ThreadPage() {
       <ReminderDialog key={`reminder-${id}`} conversationId={id} name={name} open={reminderOpen} onOpenChange={setReminderOpen} />
       <CallHistoryDialog name={name} calls={calls} open={historyOpen} onOpenChange={setHistoryOpen} />
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-chat-bg px-3 py-4 sm:px-[8%]">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-chat-bg px-3 py-4 sm:px-[8%]"
+      >
         <div className="flex flex-col gap-1.5">
+          {hasEarlier && (
+            <Button variant="secondary" size="sm" className="mx-auto" onClick={showEarlier}>
+              Load earlier messages
+            </Button>
+          )}
           {messages.map((m, i) => {
             const newDay = i === 0 || dayLabel(messages[i - 1].createdAt) !== dayLabel(m.createdAt)
             return (

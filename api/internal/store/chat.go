@@ -221,9 +221,19 @@ func (s *Store) SaveWebhookEvent(payload []byte) error {
 // ProductOther filters ListConversations to chats whose product isn't known yet.
 const ProductOther = "other"
 
+// LegacyListLimit is how many chats ListConversations returns for callers that do not page.
+const LegacyListLimit = 200
+
 // ListConversations returns the latest 200 chats matching q (name or number). product narrows them to
 // one product's chats ("optical", "channeling", "hotel"), ProductOther to unknown ones, "" to all.
 func (s *Store) ListConversations(q, product string) ([]Conversation, error) {
+	return s.ListConversationsPage(q, product, LegacyListLimit, 0, 0)
+}
+
+// ListConversationsPage returns one page of chats, newest first. The next page starts after the
+// cursor (beforeAt, beforeID) = the last chat of the previous page; 0, 0 is the first page.
+// The (last_message_at, id) pair is a stable order, so chats never repeat or get skipped.
+func (s *Store) ListConversationsPage(q, product string, limit int, beforeAt, beforeID int64) ([]Conversation, error) {
 	rows, err := s.DB.Query(
 		`SELECT c.id, ct.name, ct.wa_id, c.last_message_at, c.unread_count, COALESCE(ct.last_inbound_at, 0),
 		        COALESCE(m.type, ''), COALESCE(m.body, '{}'), COALESCE(m.direction, ''), COALESCE(m.status, ''),
@@ -235,8 +245,9 @@ func (s *Store) ListConversations(q, product string) ([]Conversation, error) {
 		     SELECT id FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1)
 		 WHERE ($1::text = '' OR ct.name ILIKE '%' || $1::text || '%' OR ct.wa_id LIKE '%' || $1::text || '%')
 		   AND ($2::text = '' OR COALESCE(p.product, '') = CASE WHEN $2::text = 'other' THEN '' ELSE $2::text END)
-		 ORDER BY c.last_message_at DESC
-		 LIMIT 200`, q, product,
+		   AND ($3::bigint = 0 OR c.last_message_at < $3::bigint OR (c.last_message_at = $3::bigint AND c.id < $4::bigint))
+		 ORDER BY c.last_message_at DESC, c.id DESC
+		 LIMIT $5`, q, product, beforeAt, beforeID, limit,
 	)
 	if err != nil {
 		return nil, err

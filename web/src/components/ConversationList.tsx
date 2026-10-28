@@ -1,5 +1,5 @@
 import { LogOut, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useLogout, useMe } from '@/api/auth'
@@ -13,6 +13,7 @@ import type { ProductTab } from '@/lib/types'
 import ContactAvatar from './ContactAvatar'
 import ConversationItem from './ConversationItem'
 
+const PAGE = 30
 const TAB_KEY = 'inbox_product_tab'
 
 function readTab(): ProductTab {
@@ -30,6 +31,19 @@ export default function ConversationList() {
   const { data: me } = useMe()
   const { data, isPending, isError } = useConversations(q.trim(), tab)
   const { data: unread } = useUnreadByProduct()
+  const [shown, setShown] = useState(PAGE)
+  const more = useRef<HTMLDivElement>(null)
+  const total = data?.length ?? 0
+
+  // Show the latest chats first; load more as the list nears its end.
+  useEffect(() => setShown(PAGE), [q, tab])
+  useEffect(() => {
+    const el = more.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setShown((n) => n + PAGE))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [total, shown])
 
   const pickTab = (t: ProductTab) => {
     setTab(t)
@@ -101,7 +115,8 @@ export default function ConversationList() {
                 : 'No conversations yet. Messages sent to your WhatsApp number will appear here.'}
           </p>
         )}
-        {data?.map((c) => <ConversationItem key={c.id} c={c} showProduct={tab === ''} />)}
+        {data?.slice(0, shown).map((c) => <ConversationItem key={c.id} c={c} showProduct={tab === ''} />)}
+        {total > shown && <div ref={more} className="h-8" />}
       </ScrollArea>
     </div>
   )

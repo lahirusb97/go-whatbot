@@ -14,6 +14,9 @@ import (
 	"whatsapp-api/internal/store"
 )
 
+// maxPageSize caps one page of chats or messages.
+const maxPageSize = 100
+
 func mountConversations(d Deps) func(chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", d.listConversations)
@@ -39,7 +42,21 @@ func (d Deps) listConversations(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "product must be optical, channeling, hotel or other")
 		return
 	}
-	list, err := d.Store.ListConversations(r.URL.Query().Get("q"), product)
+	// Paging: ?limit=30 returns one page, and ?beforeAt=&beforeId= (the last chat of the previous page)
+	// asks for the next one. Without limit the list is the latest 200, as before.
+	query := r.URL.Query()
+	limit := store.LegacyListLimit
+	if v := query.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxPageSize {
+			writeError(w, http.StatusBadRequest, "limit must be between 1 and "+strconv.Itoa(maxPageSize))
+			return
+		}
+		limit = n
+	}
+	beforeAt, _ := strconv.ParseInt(query.Get("beforeAt"), 10, 64)
+	beforeID, _ := strconv.ParseInt(query.Get("beforeId"), 10, 64)
+	list, err := d.Store.ListConversationsPage(query.Get("q"), product, limit, beforeAt, beforeID)
 	if err != nil {
 		d.serverError(w, err)
 		return
@@ -70,8 +87,13 @@ func (d Deps) getThread(w http.ResponseWriter, r *http.Request) {
 		d.serverError(w, err)
 		return
 	}
+	// ?limit=40 sets the page size (default and maximum 100); ?before=<message id> loads older ones.
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
-	msgs, err := d.Store.ListMessages(id, before, 100)
+	pageSize := maxPageSize
+	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n >= 1 && n <= maxPageSize {
+		pageSize = n
+	}
+	msgs, err := d.Store.ListMessages(id, before, pageSize)
 	if err != nil {
 		d.serverError(w, err)
 		return
