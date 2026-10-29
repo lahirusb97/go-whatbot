@@ -122,8 +122,8 @@ func TestAutoReplyAsksLanguageThenAnswers(t *testing.T) {
 		t.Fatalf("menu must not call OpenAI")
 	}
 	msgs, _ = st.ListMessages(1, 0, 10)
-	if m := msgs[len(msgs)-1]; m.Type != "interactive" || bodyText(m) != menus["si"].menu {
-		t.Fatalf("last message should be the Sinhala menu, got %+v", m)
+	if m := msgs[len(msgs)-1]; m.Type != "interactive" || bodyText(m) != menus["si"].picked[productOptical] {
+		t.Fatalf("last message should be the Sinhala optical offer, got %+v", m)
 	}
 
 	// "Software info" button: fixed description plus a trial button (2 sends), no OpenAI call.

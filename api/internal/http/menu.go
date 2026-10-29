@@ -55,16 +55,16 @@ var menus = map[string]menuText{
 		menu:            "Great! How can we help you today?",
 		productQuestion: "Which software do you need? 👇\nPlease tap one below.",
 		picked: map[string]string{
-			productOptical:    "Try our Optical software free for 7 days.",
-			productChanneling: "Need a demo of our Channeling Center software? We can help.",
-			productHotel:      "Need a demo of our Hotel Management software? We can help.",
+			productOptical:    "🎁 *Special Offer!*\n\nTry our Optical Management Software *FREE for 7 days*. No payment needed!\n\nTest it with your own shop and see if it suits your business before you decide.\n\nTap below to get started!",
+			productChanneling: "🎁 *Special Offer!*\n\nGet a *FREE Demo* of our Channeling Center Software. See if it suits your center before you pay anything.\n\nTap below to get started!",
+			productHotel:      "🎁 *Special Offer!*\n\nGet a *FREE Demo* of our Hotel Management Software. See if it suits your hotel before you pay anything.\n\nTap below to get started!",
 		},
 		opticalBtn:    "Optical software",
 		channelingBtn: "Channel software",
 		hotelBtn:      "Hotel software",
-		trialBtn:      "Free 7-day trial",
-		infoBtn:       "Software info",
-		restartBtn:    "Change language",
+		trialBtn:      "Start Free Trial",
+		infoBtn:       "More Details",
+		restartBtn:    "Change Language",
 		info: map[string]string{
 			productOptical: "*Eyevixa* is cloud software for optical shops and eye clinics. It includes:\n" +
 				"• Patient records\n" +
@@ -96,15 +96,15 @@ var menus = map[string]menuText{
 		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
 		productQuestion: "ඔබට ඕන software එක මොකක්ද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
 		picked: map[string]string{
-			productOptical:    "දින 7ක් නොමිලේ Optical System එක භාවිතා කර බලන්න.",
-			productChanneling: "Channeling Center System එකේ Demo එකක් ලබාගන්න අපට කියන්න.",
-			productHotel:      "Hotel Management System එකේ Demo එකක් ලබාගන්න අපට කියන්න.",
+			productOptical:    "🎁 *විශේෂ දීමනාවක්!*\n\nදින 7ක් නොමිලේ අපගේ Optical Software එක භාවිතා කර බලන්න. මුලින් මුදල් ගෙවන්න අවශ්‍ය නැහැ!\n\nඔබේම ආයතනයේ භාවිතා කර, ඔබට ගැළපෙනවාද කියලා බලන්න.\n\nපහතින් තෝරන්න!",
+			productChanneling: "🎁 *විශේෂ දීමනාවක්!*\n\nඅපගේ Channeling Center Software එකේ FREE Demo එකක් ලබාගන්න. මුදල් ගෙවීමට පෙර එය ඔබේ ආයතනයට ගැළපෙනවාද කියලා බලන්න.\n\nපහතින් තෝරන්න!",
+			productHotel:      "🎁 *විශේෂ දීමනාවක්!*\n\nඅපගේ Hotel Management Software එකේ FREE Demo එකක් ලබාගන්න. මුදල් ගෙවීමට පෙර එය ඔබේ හෝටලයට ගැළපෙනවාද කියලා බලන්න.\n\nපහතින් තෝරන්න!",
 		},
 		opticalBtn:    "Optical software",
 		channelingBtn: "Channel software",
 		hotelBtn:      "Hotel software",
-		trialBtn:      "නොමිල දින 7 trial",
-		infoBtn:       "Software විස්තර",
+		trialBtn:      "නොමිලේ අරඹන්න",
+		infoBtn:       "වැඩි විස්තර",
 		restartBtn:    "භාෂාව වෙනස් කරන්න",
 		info: map[string]string{
 			productOptical: "*Eyevixa* කියන්නේ optical shops සහ eye clinics සඳහා හදපු cloud software එකක්. මේකේ තියෙන්නේ:\n" +
@@ -161,10 +161,10 @@ func menuAction(text string) string {
 	if t == "" || len(strings.Fields(t)) > 4 {
 		return ""
 	}
-	if strings.Contains(t, "trial") || strings.Contains(t, "demo") || strings.Contains(t, "team") {
+	if strings.Contains(t, "trial") || strings.Contains(t, "demo") || strings.Contains(t, "team") || strings.Contains(t, "නොමිලේ අරඹන්න") {
 		return "trial"
 	}
-	if strings.Contains(t, "info") || strings.Contains(t, "විස්තර") {
+	if strings.Contains(t, "info") || strings.Contains(t, "detail") || strings.Contains(t, "විස්තර") {
 		return "info"
 	}
 	return ""
@@ -191,7 +191,7 @@ func (d Deps) sendMenu(ctx context.Context, conv store.Conversation, lang, produ
 	btn, _, _ := m.next(product)
 	text := m.menu
 	if p := m.picked[product]; p != "" {
-		text = p + "\n\n" + m.menu
+		text = p // the offer ends with its own call to action
 	}
 	d.sendButtons(ctx, conv, text, []wa.Button{
 		{ID: menuButtonTrial, Title: btn},
