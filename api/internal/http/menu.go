@@ -53,11 +53,11 @@ const demoLink = "https://chanel.eyevixa.com/#/login"
 var menus = map[string]menuText{
 	"en": {
 		menu:            "Great! How can we help you today?",
-		productQuestion: "Which Eyevixa software do you need? 👇\nPlease tap one below.",
+		productQuestion: "Which software do you need? 👇\nPlease tap one below.",
 		picked: map[string]string{
-			productOptical:    "We have a 7-day trial for the Optical system.",
-			productChanneling: "You chose *Channeling Center* software (centers with several doctors). It has no trial; you get a live demo link instead.",
-			productHotel:      "You chose *Hotel Management* software (hotels, resorts and guest houses). Our team will walk you through it.",
+			productOptical:    "Try our Optical software free for 7 days.",
+			productChanneling: "Need a demo of our Channeling Center software? We can help.",
+			productHotel:      "Need a demo of our Hotel Management software? We can help.",
 		},
 		opticalBtn:    "Optical software",
 		channelingBtn: "Channel software",
@@ -73,8 +73,8 @@ var menus = map[string]menuText{
 				"• Inventory management for all of them\n" +
 				"• Order creation and tracking\n" +
 				"• Revenue collection and advance payments",
-			productChanneling: "Our *Channeling Center* software is for channel centers with several doctors: " +
-				"one system to manage the center's doctors and their channeling, across multiple doctors and multiple branches.",
+			productChanneling: "Our *Channeling Center* software is for channel centers to manage Doctor Appointments:\n" +
+				"one system to manage the center's doctors and their Appointments, Support multiple doctors and multiple branches.",
 			productHotel: "Our *Hotel Management* software is for hotels, resorts and guest houses: one system to manage your property.",
 			"": "*Eyevixa* makes cloud software for:\n" +
 				"• Optical shops and eye clinics\n" +
@@ -94,11 +94,11 @@ var menus = map[string]menuText{
 	},
 	"si": {
 		menu:            "හොඳයි! අද අපි ඔබට උදව් කරන්නේ කොහොමද?",
-		productQuestion: "ඔබට ඕන Eyevixa software එක මොකක්ද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
+		productQuestion: "ඔබට ඕන software එක මොකක්ද? 👇\nකරුණාකර පහතින් එකක් tap කරන්න.",
 		picked: map[string]string{
-			productOptical:    "Optical system එකට නොමිල දින 7 trial එකක් තියෙනවා.",
-			productChanneling: "ඔබ තෝරගත්තේ *Channeling Center* software (doctors කිහිප දෙනෙක් ඉන්න centers). මේකට trial එකක් නෑ, ඒ වෙනුවට live demo link එකක් දෙනවා.",
-			productHotel:      "ඔබ තෝරගත්තේ *Hotel Management* software (hotels, resorts සහ guest houses). අපේ team එක ඔබට ඒක පැහැදිලි කරලා දෙනවා.",
+			productOptical:    "දින 7ක් නොමිලේ Optical System එක භාවිතා කර බලන්න.",
+			productChanneling: "Channeling Center System එකේ Demo එකක් ලබාගන්න අපට කියන්න.",
+			productHotel:      "Hotel Management System එකේ Demo එකක් ලබාගන්න අපට කියන්න.",
 		},
 		opticalBtn:    "Optical software",
 		channelingBtn: "Channel software",

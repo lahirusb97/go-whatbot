@@ -26,7 +26,7 @@ const (
 
 var langByButton = map[string]string{langButtonEN: "en", langButtonSI: "si"}
 
-const langQuestion = "Welcome to Eyevixa 👋\nPlease choose your language.\nකරුණාකර ඔබේ භාෂාව තෝරන්න."
+const langQuestion = "සේවාවන් පිළිබඳ වැඩි විස්තර දැනගැනීමට,\nකරුණාකර ඔබට පහසු *භාෂාව තෝරන්න*."
 
 // languageFromText recognises a short typed language choice such as "English" or "සිංහල".
 // Anything longer than three words is treated as a normal message, not a language choice.
