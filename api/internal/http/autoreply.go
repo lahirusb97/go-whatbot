@@ -213,6 +213,12 @@ func (d Deps) autoReply(convID int64, trigger int64) {
 		d.Log.Info("auto-reply: ask_product", "conversation", convID, "lang", lang, "product", product)
 		return
 	}
+	if ans.Reminder != nil {
+		run.Outcome = "set_reminder"
+		d.recordRun(run)
+		d.bookCallback(ctx, conv, *ans.Reminder)
+		return
+	}
 	if ans.Register != nil {
 		run.Outcome = "register_trial"
 		d.recordRun(run)
@@ -316,4 +322,27 @@ func (d Deps) sendMenuOrPicker(ctx context.Context, conv store.Conversation, lan
 		return
 	}
 	d.sendMenu(ctx, conv, lang, product)
+}
+
+// bookCallback saves the call-back time the customer gave as a reminder for our team, then sends
+// the model's confirmation. A time we can't read still gets the confirmation (the chat has it).
+func (d Deps) bookCallback(ctx context.Context, conv store.Conversation, r ai.Reminder) {
+	due, err := time.ParseInLocation(ai.ReminderTimeLayout, strings.TrimSpace(r.Due), ai.Location)
+	if err != nil {
+		d.Log.Warn("auto-reply: reminder time", "conversation", conv.ID, "due", r.Due, "err", err)
+	} else if id, err := d.Store.SetAIReminder(conv.ID, due.Unix(), strings.TrimSpace(r.Note)); err != nil {
+		d.Log.Error("auto-reply: save reminder", "conversation", conv.ID, "err", err)
+	} else {
+		d.Log.Info("auto-reply: reminder", "conversation", conv.ID, "reminder", id, "due", due)
+	}
+	reply := strings.TrimSpace(r.Reply)
+	if reply == "" {
+		return
+	}
+	if len(reply) > 4096 {
+		reply = reply[:4096]
+	}
+	if _, err := d.deliverTextAs(ctx, conv, reply, store.SenderAI, ""); err != nil {
+		d.Log.Error("auto-reply: send reminder confirmation", "conversation", conv.ID, "err", err)
+	}
 }

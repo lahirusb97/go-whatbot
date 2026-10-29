@@ -52,6 +52,26 @@ type Client struct {
 	// CanRegister reports whether a product's trial can be registered from the chat. When it
 	// does, the model is given the register_trial tool for that product.
 	CanRegister func(product string) bool
+	// Now is the clock the model is told, so "today 12-2 pm" resolves to a date. Defaults to time.Now.
+	Now func() time.Time
+}
+
+// Location is where our customers and team are; call times are read and shown in it.
+var Location = func() *time.Location {
+	if l, err := time.LoadLocation("Asia/Colombo"); err == nil {
+		return l
+	}
+	return time.FixedZone("IST", 5*3600+1800)
+}()
+
+// ReminderTimeLayout is how the model writes the callback time (local time, no zone).
+const ReminderTimeLayout = "2006-01-02 15:04"
+
+// Reminder is what the model collected when it calls set_reminder: when our team should call.
+type Reminder struct {
+	Due   string `json:"due"`   // ReminderTimeLayout in Location: the start of the window the customer gave
+	Note  string `json:"note"`  // short summary for our team
+	Reply string `json:"reply"` // the message to send the customer, confirming the time
 }
 
 // Registration is what the model collected when it calls register_trial.
@@ -67,6 +87,7 @@ type Registration struct {
 type Answer struct {
 	Text        string
 	Register    *Registration
+	Reminder    *Reminder
 	AskProduct  bool
 	AskLanguage bool
 }
@@ -84,6 +105,18 @@ const askProductTool = `{"type":"function","function":{
 "name":"ask_product",
 "description":"Show the customer tap buttons to choose the software: Optical shop, Channel center or Hotel. Call it whenever you are unsure which one they mean, or what they say does not match the product you are on. Do not write the options in text.",
 "parameters":{"type":"object","additionalProperties":false,"properties":{}}}}`
+
+// setReminderTool lets the model book our team's call-back: the server saves it as a reminder.
+// It is offered whenever the product is known and sent byte-identical to keep the prefix cacheable.
+const setReminderTool = `{"type":"function","function":{
+"name":"set_reminder",
+"description":"Book our team's call-back as a reminder. Call it as soon as the customer gives a date and time (or a window like 12-2 pm) for our team to contact them. Call it again, with the same time and a fuller note, when you learn more (for example how many doctors). Use the current date and time given below to resolve words like today, tomorrow or Monday.",
+"parameters":{"type":"object","additionalProperties":false,
+"properties":{
+"due":{"type":"string","description":"Start of the time they gave, as YYYY-MM-DD HH:MM in Sri Lanka time. For a window like 12-2 pm use 12:00. Vague times: morning 09:00, afternoon 14:00, evening 17:00."},
+"note":{"type":"string","description":"Short note for our team, in English: the time window they asked for and anything else collected (for example 'Call today 12-2 pm. 1 doctor.')."},
+"reply":{"type":"string","description":"The message to send the customer now, in their language: confirm the time you noted and, if you still need something (like the doctor count), ask for it."}},
+"required":["due","note","reply"]}}}`
 
 // registerTool is sent byte-identical on every call that offers it, so the prompt prefix stays cacheable.
 var registerTool = json.RawMessage(`[{"type":"function","function":{
@@ -150,6 +183,11 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 	if r, ok := productRule[product]; ok {
 		rule += "\n" + r
 	}
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	rule += "\nCurrent date and time (Sri Lanka): " + now().In(Location).Format("Monday 2006-01-02 15:04")
 	// The language and product rules go last so the long shared prefix above stays cacheable.
 	msgs := append([]Turn{{Role: "system", Text: sys + "\n\n" + rule}}, history...)
 
@@ -159,6 +197,9 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 		"max_completion_tokens": maxReplyTokens,
 	}
 	tools := []json.RawMessage{json.RawMessage(askProductTool), json.RawMessage(askLanguageTool)}
+	if product != "" {
+		tools = append(tools, json.RawMessage(setReminderTool))
+	}
 	if c.offersRegister(product) {
 		var reg []json.RawMessage
 		_ = json.Unmarshal(registerTool, &reg)
@@ -230,6 +271,13 @@ func (c *Client) reply(ctx context.Context, history []Turn, lang, product, model
 		}
 		if tc.Function.Name == "ask_product" {
 			return Answer{AskProduct: true}, u, nil
+		}
+		if tc.Function.Name == "set_reminder" {
+			var r Reminder
+			if err := json.Unmarshal([]byte(tc.Function.Arguments), &r); err != nil {
+				return Answer{}, u, fmt.Errorf("openai: bad set_reminder arguments: %w", err)
+			}
+			return Answer{Reminder: &r}, u, nil
 		}
 		if tc.Function.Name != "register_trial" {
 			continue

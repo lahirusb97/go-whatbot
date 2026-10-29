@@ -16,7 +16,7 @@ import (
 // PromptVersion is stored with every model call (ai_runs.prompt_version). Bump it whenever
 // basePrompt, the knowledge files or the memory block change meaningfully, so replies can be
 // compared before and after.
-const PromptVersion = "v1"
+const PromptVersion = "v2"
 
 // ModelFor is the model a reply in the given language is sent to first.
 func (c *Client) ModelFor(lang string) string { return c.modelFor(lang) }

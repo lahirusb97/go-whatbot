@@ -1,6 +1,9 @@
 package store
 
-import "time"
+import (
+	"database/sql"
+	"time"
+)
 
 // Reminder is a follow-up on a chat, with the customer's details for the reminders report.
 type Reminder struct {
@@ -77,4 +80,24 @@ func (s *Store) DeleteReminder(id int64) (bool, error) {
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
+}
+
+// AIReminderBy marks reminders the assistant created from the chat.
+const AIReminderBy = "ai"
+
+// SetAIReminder books the call-back the customer asked for. While the assistant's earlier reminder
+// on the chat is still open it is updated (the customer changed the time, or we learned more);
+// otherwise a new one is added.
+func (s *Store) SetAIReminder(convID, dueAt int64, note string) (int64, error) {
+	var id int64
+	err := s.DB.QueryRow(
+		`UPDATE reminders SET due_at = $2, note = $3
+		 WHERE id = (SELECT id FROM reminders
+		             WHERE conversation_id = $1 AND created_by = $4 AND done_at IS NULL
+		             ORDER BY id DESC LIMIT 1)
+		 RETURNING id`, convID, dueAt, note, AIReminderBy).Scan(&id)
+	if err == sql.ErrNoRows {
+		return s.AddReminder(convID, dueAt, note, AIReminderBy)
+	}
+	return id, err
 }
